@@ -20,10 +20,7 @@ export default defineConfig({
         d1Databases: ["DB"],
         kvNamespaces: ["APP_KV"],
         // SQLite-backed, as wrangler.jsonc's migration declares it.
-        durableObjects: {
-          RATE_LIMITER: { className: "RateLimiter", useSQLite: true },
-          CRON_LOCK: { className: "CronLock", useSQLite: true },
-        },
+        durableObjects: { RATE_LIMITER: { className: "RateLimiter", useSQLite: true } },
         r2Buckets: ["MEDIA", "BLOG_IMAGES", "GAME_ASSETS", "BACKUPS"],
         bindings: {
           // Fake values only, never a real one.

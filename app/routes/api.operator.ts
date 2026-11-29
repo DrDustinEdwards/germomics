@@ -21,7 +21,6 @@ function operator(request: Request, env: Env) {
       jobs: () => allCronJobs(env),
       backupStatus: () => backupStatus(env),
       files: ["audio", "images", "game assets"],
-      lock: env.CRON_LOCK,
     }),
   });
 }
