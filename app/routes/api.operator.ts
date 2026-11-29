@@ -18,6 +18,7 @@ function operator(request: Request, env: Env) {
     limiter: env.RATE_LIMITER,
     tools: operatorJobTools({
       db: env.DB,
+      lock: env.CRON_LOCK,
       jobs: () => allCronJobs(env),
       backupStatus: () => backupStatus(env),
       files: ["audio", "images", "game assets"],
