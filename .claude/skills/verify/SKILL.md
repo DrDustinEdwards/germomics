@@ -45,10 +45,7 @@ prints `Germomics · microbiology &amp; history`, and `/health` answers `"db":"u
 The repo has no browser driver, so use the container's preinstalled Playwright. In a
 cloud session `require('playwright')` works from any directory in a `.cjs` script and
 `chromium.launch()` needs no options. A local session without it needs Playwright
-from elsewhere; do not run `playwright install`. Write the script in the session's
-scratchpad, never in the repo. Name each step the way a person would say it, act
-through roles and labels, and assert what the person should see afterward. Collect
-console errors and page errors, and keep a screenshot of the end state.
+from elsewhere; do not run `playwright install`. Write the driver as devkit docs/verify.md says.
 
 ```js
 // <scratchpad>/drive.cjs: cd <scratchpad> && node drive.cjs http://localhost:5173
