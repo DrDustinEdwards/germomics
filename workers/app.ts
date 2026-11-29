@@ -5,6 +5,7 @@ import { siteApiStep } from "@dustinedwards/site-api";
 import { d1SiteApiStore, tombstoned } from "@dustinedwards/site-api/store";
 import { standardFiles } from "@drdustinedwards/site-helpers/files";
 import { markdownCopies } from "@drdustinedwards/site-helpers/markdown-copy";
+import { tickerFor } from "@dustinedwards/site-runtime/cron-lock/durable-object";
 import { PAGES_CACHE_TAG } from "@dustinedwards/site-runtime/edge-cache";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { renderHtml } from "@dustinedwards/site-runtime/render-html";
@@ -22,6 +23,7 @@ import { security } from "../app/lib/security-headers";
 import { getShowConfig } from "../app/lib/show.server";
 import { INDEXNOW_KEY, NO_PREFETCH, ROBOTS_DISALLOW, SITE_ORIGIN } from "../app/lib/site";
 
+export { CronLock } from "@dustinedwards/site-runtime/cron-lock/durable-object";
 export { RateLimiter } from "@dustinedwards/site-runtime/rate-limit/durable-object";
 
 // Paths always rendered live, never stored: /search is low-repeat, /unsubscribe and /subscribe/confirm render a
@@ -136,6 +138,8 @@ const site = defineSite<Env>({
 });
 
 setPageRenderer((path, env) => renderHtml(site, new Request(`${SITE_ORIGIN}${path}`), env));
+
+export class CronTicker extends tickerFor((env: Env, _ctx) => cronJobs(env, new Date())) {}
 
 export class Renderer extends siteRenderer(WorkerEntrypoint<Env>, site) {}
 
