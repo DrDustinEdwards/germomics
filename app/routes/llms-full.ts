@@ -1,6 +1,6 @@
-// /llms-full.txt — fuller, still-curated concatenation of the written canonical content
-// (show notes + essays + About), generated from D1. UTF-8 plain text, noindex. Not exhaustive
-// and excludes transcripts (avoids the duplicate-content trap).
+// /llms-full.txt: show notes, essays and About from D1 (not the transcripts), served by Prelum's llmsResponse
+// (plain text, noindex).
+import { llmsResponse } from "@drdustinedwards/site-helpers/llms";
 import { SITE_ORIGIN } from "~/lib/site";
 import type { Route } from "./+types/llms-full";
 import { getEnv } from "@dustinedwards/site-runtime/context";
@@ -8,17 +8,16 @@ import { listFullPosts } from "~/lib/posts.server";
 import { getShowConfig } from "~/lib/show.server";
 import { buildLlmsFullTxt } from "~/lib/discovery.server";
 
-export async function loader({ context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const env = getEnv(context);
   const [show, episodes, articles] = await Promise.all([
     getShowConfig(env),
     listFullPosts(env, "episode"),
     listFullPosts(env, "article"),
   ]);
-  return new Response(buildLlmsFullTxt(show, episodes, articles, SITE_ORIGIN), {
-    headers: {
-      "Content-Type": "text/plain; charset=utf-8",
-      "X-Robots-Tag": "noindex",
-    },
+  return llmsResponse({
+    origin: SITE_ORIGIN,
+    request,
+    body: buildLlmsFullTxt(show, episodes, articles, SITE_ORIGIN),
   });
 }

@@ -39,6 +39,7 @@ import {
 } from "./adapter-support.server";
 import { listContent } from "./adapter-list.server";
 import type { Writes } from "./adapter-writes.server";
+import type { Actor, Change } from "./adapter-support.server";
 
 export function createContent({
   db,
@@ -58,6 +59,35 @@ export function createContent({
   writePage,
   writeUnchanged,
 }: Writes): ContentAdapter {
+  type Input = { changeId: string; expectedVersion: string | null; actor?: Actor };
+  // A page id goes to writePage, a slug to write.
+  const either = (
+    event: string,
+    id: string,
+    input: Input,
+    page: (current: PageRow) => Promise<Partial<PageRow>>,
+    post: (current: Item | null) => Promise<Change>,
+    dropUpdate = false,
+  ) =>
+    pageKeyOf(id)
+      ? writePage(event, id, input.changeId, input.expectedVersion, page, input.actor)
+      : write(event, id, input.changeId, input.expectedVersion, post, {
+          dropUpdate,
+          actor: input.actor,
+        });
+  // A write of fixed fields to an existing post.
+  const setFields = (
+    event: string,
+    id: string,
+    input: Input,
+    fields: Partial<Item>,
+    dropUpdate = false,
+  ) =>
+    write(event, id, input.changeId, input.expectedVersion, async () => ({ fields }), {
+      dropUpdate,
+      actor: input.actor,
+    });
+
   const content: ContentAdapter = {
     // Field-to-column mapping is in ./source.ts.
     postFields: ["excerpt", "authors", "series", "seriesPart", "featureImage", "featureImageAlt"],
@@ -91,147 +121,90 @@ export function createContent({
 
     // An episode starts in the admin, with its audio, so a new id is always an article.
     saveDraft: (id, input) =>
-      pageKeyOf(id)
-        ? writePage(
-            "save",
-            id,
-            input.changeId,
-            input.expectedVersion,
-            () => pageSourceFields(input.source),
-            input.actor,
-          )
-        : write(
-            "save",
-            id,
-            input.changeId,
-            input.expectedVersion,
-            async (current) => {
-              const change = await changeFromSource(input.source, current?.kind ?? "article");
-              return current
-                ? change
-                : { ...change, fields: { ...change.fields, status: "draft" } };
-            },
-            { actor: input.actor },
-          ),
+      either(
+        "save",
+        id,
+        input,
+        () => pageSourceFields(input.source),
+        async (current) => {
+          const change = await changeFromSource(input.source, current?.kind ?? "article");
+          return current ? change : { ...change, fields: { ...change.fields, status: "draft" } };
+        },
+      ),
 
     // The guid is made once here and never rewritten. The date is Carrel's, else when the post first went live, else now.
     publish: (id, input) =>
-      pageKeyOf(id)
-        ? writePage(
-            "publish",
-            id,
-            input.changeId,
-            input.expectedVersion,
-            async (current) => {
-              if (input.publishedAt)
-                throw new RefusedError("A germomics page has no publish date.");
-              return {
-                ...(input.source !== undefined ? await pageSourceFields(input.source) : {}),
-                ...(current.renderVersion === null
-                  ? await rendered(() => pageFields(env, current.value))
-                  : {}),
-                status: "published",
-              };
+      either(
+        "publish",
+        id,
+        input,
+        async (current) => {
+          if (input.publishedAt) throw new RefusedError("A germomics page has no publish date.");
+          return {
+            ...(input.source !== undefined ? await pageSourceFields(input.source) : {}),
+            ...(current.renderVersion === null
+              ? await rendered(() => pageFields(env, current.value))
+              : {}),
+            status: "published",
+          };
+        },
+        async (current) => {
+          const change = await goingLive(current, input.source);
+          const was = current && everLive(current) ? current.publishedAt : null;
+          const publishedAt = input.publishedAt
+            ? new Date(input.publishedAt).toISOString()
+            : (was ?? nowIso());
+          return {
+            ...change,
+            fields: {
+              ...change.fields,
+              publishedAt,
+              publishAt: null,
+              scheduleChangeId: null,
             },
-            input.actor,
-          )
-        : write(
-            "publish",
-            id,
-            input.changeId,
-            input.expectedVersion,
-            async (current) => {
-              const change = await goingLive(current, input.source);
-              const was = current && everLive(current) ? current.publishedAt : null;
-              const publishedAt = input.publishedAt
-                ? new Date(input.publishedAt).toISOString()
-                : (was ?? nowIso());
-              return {
-                ...change,
-                fields: {
-                  ...change.fields,
-                  publishedAt,
-                  publishAt: null,
-                  scheduleChangeId: null,
-                },
-              };
-            },
-            { dropUpdate: true, actor: input.actor },
-          ),
+          };
+        },
+        true,
+      ),
 
     schedule: (id, input) =>
-      pageKeyOf(id)
-        ? writePage(
-            "schedule",
-            id,
-            input.changeId,
-            input.expectedVersion,
-            refusedForPage("scheduled"),
-            input.actor,
-          )
-        : write(
-            "schedule",
-            id,
-            input.changeId,
-            input.expectedVersion,
-            async (current) => {
-              const change = await goingLive(current, input.source);
-              const at = utc(input.publishAt);
-              return {
-                ...change,
-                fields: {
-                  ...change.fields,
-                  publishAt: at,
-                  publishedAt: at,
-                  scheduleChangeId: input.changeId,
-                },
-              };
-            },
-            { actor: input.actor },
-          ),
+      either("schedule", id, input, refusedForPage("scheduled"), async (current) => {
+        const change = await goingLive(current, input.source);
+        const at = utc(input.publishAt);
+        return {
+          ...change,
+          fields: {
+            ...change.fields,
+            publishAt: at,
+            publishedAt: at,
+            scheduleChangeId: input.changeId,
+          },
+        };
+      }),
 
     unpublish: (id, input) =>
-      pageKeyOf(id)
-        ? writePage(
-            "unpublish",
-            id,
-            input.changeId,
-            input.expectedVersion,
-            refusedForPage("taken down"),
-            input.actor,
-          )
-        : write(
-            "unpublish",
-            id,
-            input.changeId,
-            input.expectedVersion,
-            async (current) => {
-              if (!current) throw new NotFoundError();
-              return {
-                fields: {
-                  status: "draft",
-                  publishAt: null,
-                  scheduleChangeId: null,
-                },
-              };
+      either(
+        "unpublish",
+        id,
+        input,
+        refusedForPage("taken down"),
+        async (current) => {
+          if (!current) throw new NotFoundError();
+          return {
+            fields: {
+              status: "draft",
+              publishAt: null,
+              scheduleChangeId: null,
             },
-            { dropUpdate: true, actor: input.actor },
-          ),
+          };
+        },
+        true,
+      ),
 
     async setTags(id, { tags, expectedVersion, changeId, actor }) {
-      if (await findPage(env, id)) throw new RefusedError("A germomics page has no tags.");
       const current = await existingPost(id, "tagged");
       if (current.trashedAt) throw new RefusedError(IN_TRASH);
-      return write(
-        "tags",
-        id,
-        changeId,
-        expectedVersion,
-        async () => ({
-          fields: { tags },
-        }),
-        { actor },
-      );
+      return setFields("tags", id, { changeId, expectedVersion, actor }, { tags });
     },
 
     // The row stays, so history, people and guid follow the slug. The old address of a post ever live redirects; a taken slug or page id is refused.
@@ -244,15 +217,11 @@ export function createContent({
       if (version !== expectedVersion) throw new VersionConflictError(version);
       if (newId !== id && (await findPost(newId)))
         throw new RefusedError(`Another post already has the slug ${newId}.`);
-      const result = await write(
+      const result = await setFields(
         "rename",
         id,
-        changeId,
-        expectedVersion,
-        async () => ({
-          fields: { slug: newId },
-        }),
-        { actor },
+        { changeId, expectedVersion, actor },
+        { slug: newId },
       );
       await env.DB.prepare("UPDATE scheduled_updates SET content_id = ? WHERE content_id = ?")
         .bind(newId, id)
@@ -279,20 +248,12 @@ export function createContent({
     async trash(id, { expectedVersion, changeId, actor }) {
       const current = await existingPost(id, "trashed");
       if (current.trashedAt) throw new RefusedError("This post is already in the trash.");
-      return write(
+      return setFields(
         "trash",
         id,
-        changeId,
-        expectedVersion,
-        async () => ({
-          fields: {
-            trashedAt: nowIso(),
-            status: "draft",
-            publishAt: null,
-            scheduleChangeId: null,
-          },
-        }),
-        { dropUpdate: true, actor },
+        { changeId, expectedVersion, actor },
+        { trashedAt: nowIso(), status: "draft", publishAt: null, scheduleChangeId: null },
+        true,
       );
     },
 
@@ -300,15 +261,11 @@ export function createContent({
     async restore(id, { expectedVersion, changeId, actor }) {
       const current = await existingPost(id, "restored");
       if (!current.trashedAt) throw new RefusedError("This post is not in the trash.");
-      return write(
+      return setFields(
         "restore",
         id,
-        changeId,
-        expectedVersion,
-        async () => ({
-          fields: { trashedAt: null, status: "draft" },
-        }),
-        { actor },
+        { changeId, expectedVersion, actor },
+        { trashedAt: null, status: "draft" },
       );
     },
 

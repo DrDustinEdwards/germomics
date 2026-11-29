@@ -4,13 +4,11 @@ import { formatDate, timecode } from "capsomer/behavior/time";
 import { PlayTrackButton } from "capsomer/react/player";
 import type { Post } from "~/db/schema";
 import type { PlayerTrack } from "~/lib/types";
+import { TagLinks } from "./ArticleCard";
 
-// A single content card for listings, on Capsomer's card: the title is the card's one destination
-// (a stretched link, so the whole card goes to the post), the play button or read icon is the card's
-// lead, and the tags are its own links in the footer. Episodes get a play button (their track is the
-// one in `queue` with the post's id); articles get a read icon. `heading` is h2 on a page where the
-// cards sit right under the h1, h3 under a section's h2. The look is germomics' own classes, which
-// win over Capsomer's layer.
+// A listing card on Capsomer's card: the title is a stretched link to the post, the lead is a play button (the
+// episode's track in `queue`) or a read icon, and the tags are their own links. `heading` is h2 right under a page's
+// h1, h3 under a section's h2.
 export function PostCard({
   post,
   queue,
@@ -56,15 +54,7 @@ export function PostCard({
       {post.excerpt ? <p className="gm-post-card-excerpt">{post.excerpt}</p> : null}
       {tags.length ? (
         <footer className="gm-post-card-foot">
-          <ul className="gm-tags" aria-label="Tags">
-            {tags.map((t) => (
-              <li key={t}>
-                <Link to={`/tag/${encodeURIComponent(t)}`} className="gm-tag">
-                  {t}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <TagLinks tags={tags} className="gm-tags" />
         </footer>
       ) : null}
     </article>

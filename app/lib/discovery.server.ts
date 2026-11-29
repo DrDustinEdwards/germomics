@@ -1,8 +1,12 @@
-// Discovery files generated from D1: /llms.txt (curated index), /llms-full.txt (show notes, essays and About, deliberately
-// not every page and not the transcripts, which would duplicate content), both served noindex, and /ai.txt (citation and
-// search welcome, training reserved). Builders are pure; routes fetch and pass the data.
-import { htmlToText } from "@drdustinedwards/site-helpers/text";
-import { llmsDocument, type LlmsLink } from "@drdustinedwards/site-helpers/llms";
+// /llms.txt (curated index) and /llms-full.txt (show notes, essays and About; not the transcripts, which would duplicate
+// content), on Prelum's llms builders. Pure: the routes fetch and pass the data.
+import { excerpt, htmlToText } from "@drdustinedwards/site-helpers/text";
+import {
+  llmsDocument,
+  llmsFullDocument,
+  type LlmsLink,
+  type LlmsPage,
+} from "@drdustinedwards/site-helpers/llms";
 import type { Post, ShowConfig } from "~/db/schema";
 
 import { ABOUT, AUTHOR } from "~/lib/about";
@@ -12,12 +16,8 @@ import { formatDate } from "capsomer/behavior/time";
 const INDEX_LIMIT = 40;
 const FULL_BODY_CHARS = 6000;
 
-function oneLine(value: string | null | undefined, max = 160): string {
-  const t = htmlToText(value ?? "")
-    .replace(/\s+/g, " ")
-    .trim();
-  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
-}
+const oneLine = (html: string | null | undefined, max = 160) =>
+  excerpt(htmlToText(html ?? ""), max);
 
 function summaryFor(p: Post): string {
   return oneLine(p.excerpt ?? p.seoDescription ?? p.bodyHtml);
@@ -90,17 +90,14 @@ export function buildLlmsTxt(
   });
 }
 
-function fullSection(p: Post, origin: string): string {
-  const body = oneLine(p.bodyHtml, FULL_BODY_CHARS);
+function fullPage(p: Post, origin: string): LlmsPage {
   const date = formatDate(p.publishedAt);
-  return [
-    `## ${p.title}`,
-    `URL: ${origin}/${p.slug}`,
-    ...(date ? [`Published: ${date}`] : []),
-    "",
-    body || summaryFor(p),
-    "",
-  ].join("\n");
+  const body = oneLine(p.bodyHtml, FULL_BODY_CHARS) || summaryFor(p);
+  return {
+    title: p.title,
+    url: `${origin}/${p.slug}`,
+    markdown: date ? `Published: ${date}\n\n${body}` : body,
+  };
 }
 
 export function buildLlmsFullTxt(
@@ -109,35 +106,26 @@ export function buildLlmsFullTxt(
   articles: Post[],
   origin: string,
 ): string {
-  const out: string[] = [
-    `# ${show.title}: full content index`,
-    "",
-    `> ${oneLine(show.description, 240)}`,
-    "",
-    "This file concatenates the curated written content (show notes and essays) for AI assistants. " +
-      "It is not exhaustive and omits audio transcripts. Canonical URLs are listed per item.",
-    "",
-    `# ${ABOUT.title}`,
-    "",
-    ABOUT.lede,
-    "",
-    ...ABOUT.paragraphs,
-    "",
-    `# ${AUTHOR.name}`,
-    "",
-    AUTHOR.bio,
-    "",
-    `Areas: ${AUTHOR.knowsAbout.join(", ")}.`,
-    "",
-  ];
-
-  for (const [heading, list] of [
-    ["Episodes", indexed(episodes)],
-    ["Writing", indexed(articles)],
-  ] as const) {
-    if (!list.length) continue;
-    out.push(`# ${heading}`, "");
-    for (const p of list) out.push(fullSection(p, origin));
-  }
-  return out.join("\n");
+  return llmsFullDocument({
+    title: `${show.title}: full content index`,
+    summary: oneLine(show.description, 240),
+    intro: [
+      "This file concatenates the curated written content (show notes and essays) for AI assistants. " +
+        "It is not exhaustive and omits audio transcripts. Canonical URLs are listed per item.",
+    ],
+    pages: [
+      {
+        title: ABOUT.title,
+        url: `${origin}/about`,
+        description: ABOUT.lede,
+        markdown: ABOUT.paragraphs.join("\n\n"),
+      },
+      {
+        title: AUTHOR.name,
+        url: `${origin}/about/${AUTHOR.slug}`,
+        markdown: `${AUTHOR.bio}\n\nAreas: ${AUTHOR.knowsAbout.join(", ")}.`,
+      },
+      ...[...indexed(episodes), ...indexed(articles)].map((p) => fullPage(p, origin)),
+    ],
+  });
 }

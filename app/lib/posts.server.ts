@@ -199,6 +199,13 @@ export async function missingPost(env: Env, slug: string, suffix = ""): Promise<
     : new Response("Not found", { status: 404 });
 }
 
+/** The visible post at this slug, else what missingPost throws. For a post's files (chapters.json, transcript.vtt). */
+export async function requirePost(env: Env, slug: string, suffix: string): Promise<Post> {
+  const post = await getPostBySlug(env, slug);
+  if (!post) throw await missingPost(env, slug, suffix);
+  return post;
+}
+
 export async function getPostById(env: Env, id: number): Promise<Post | null> {
   const db = getDb(env);
   const rows = await db.select().from(posts).where(eq(posts.id, id)).limit(1);

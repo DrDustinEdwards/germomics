@@ -1,3 +1,4 @@
+import { formatCount } from "@drdustinedwards/site-helpers/text";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { buildDatasetLd, pageHead } from "~/lib/seo";
 import { sectionPageTrail } from "~/lib/trails";
@@ -81,7 +82,7 @@ function DataTable({
           <tr key={i}>
             {r.map((cell, j) => (
               <td key={j} className="gm-data-td">
-                {typeof cell === "number" ? cell.toLocaleString("en-GB") : cell}
+                {typeof cell === "number" ? formatCount(cell) : cell}
               </td>
             ))}
           </tr>

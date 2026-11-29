@@ -91,10 +91,10 @@ describe("buildLlmsFullTxt", () => {
     expect(txt).toContain("# About Germomics");
     expect(txt).toContain(`# ${AUTHOR.name}`);
     expect(txt).toContain(
-      "# Episodes\n\n## Episode\nURL: https://germomics.com/ep\nPublished: March 5, 2024\n\nShow notes\n",
+      "# Episode\n\nSource: https://germomics.com/ep\n\nPublished: March 5, 2024\n\nShow notes\n",
     );
     expect(txt).toContain(
-      "# Writing\n\n## Essay\nURL: https://germomics.com/a\nPublished: March 5, 2024\n\nEssay text\n",
+      "# Essay\n\nSource: https://germomics.com/a\n\nPublished: March 5, 2024\n\nEssay text\n",
     );
   });
 
@@ -106,16 +106,10 @@ describe("buildLlmsFullTxt", () => {
       ORIGIN,
     );
     expect(txt).toContain(
-      "## Short\nURL: https://germomics.com/s\nPublished: March 5, 2024\n\nOnly an excerpt",
+      "# Short\n\nSource: https://germomics.com/s\n\nPublished: March 5, 2024\n\nOnly an excerpt",
     );
-    const body = txt.split("## Long\n")[1].split("\n")[3];
+    const body = txt.split("# Long\n")[1].split("\n")[5];
     expect(body).toHaveLength(6000);
     expect(body.endsWith("…")).toBe(true);
-  });
-
-  it("omits the Episodes and Writing headings when there are none", () => {
-    const txt = buildLlmsFullTxt(show, [], [], ORIGIN);
-    expect(txt).not.toContain("# Episodes");
-    expect(txt).not.toContain("# Writing");
   });
 });

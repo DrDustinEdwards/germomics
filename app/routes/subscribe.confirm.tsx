@@ -1,12 +1,11 @@
-// /subscribe/confirm?token=...: the double opt-in link mailed by /subscribe (app/lib/newsletter.server.ts). Opening the
-// link only checks it and shows a confirm button, because mail scanners and link previews open every link in a message;
-// the subscription starts on POST, from that button. noindex, rendered live (workers/app.ts) and never prefetched.
-import { Form } from "react-router";
-import { Link } from "capsomer/react/link";
+// /subscribe/confirm?token=...: the double opt-in link mailed by /subscribe. Opening it only checks it and shows a
+// confirm button, because mail scanners and link previews open every link in a message; the subscription starts on
+// POST, from that button. noindex, rendered live (workers/app.ts) and never prefetched.
 import type { Route } from "./+types/subscribe.confirm";
 import { getEnv } from "@dustinedwards/site-runtime/context";
 import { checkConfirmation, confirmSubscription, type Confirmation } from "~/lib/newsletter.server";
 import { formToken } from "~/lib/body.server";
+import { LinkNotice } from "~/components/content/LinkNotice";
 
 type Result = Confirmation & { token?: string };
 
@@ -14,7 +13,6 @@ export function meta() {
   return [{ title: "Confirm subscription · Germomics" }, { name: "robots", content: "noindex" }];
 }
 
-// Read only: never changes the row (see the header).
 export async function loader({ request, context }: Route.LoaderArgs): Promise<Result> {
   const token = new URL(request.url).searchParams.get("token");
   const result = await checkConfirmation(getEnv(context), token);
@@ -34,40 +32,32 @@ const TITLES: Record<Result["status"], string> = {
 
 export default function ConfirmSubscription({ loaderData, actionData }: Route.ComponentProps) {
   const { status, email, token } = actionData ?? loaderData;
-  const who = email ? <strong className="gm-ink">{email}</strong> : "this address";
+  const again = status === "expired" || status === "invalid";
   return (
-    <div className="gm-notice">
-      <h1 className="gm-notice-title">{TITLES[status]}</h1>
-      <p className="gm-notice-text">
-        {status === "confirm" && <>Send the Germomics newsletter to {who}?</>}
-        {status === "done" && (
-          <>
-            The Germomics newsletter will be sent to {who}. Every email has a link to unsubscribe.
-          </>
-        )}
-        {status === "expired" &&
-          "Confirmation links work for 7 days. Sign up again and we’ll send a new one."}
-        {status === "invalid" &&
-          "This confirmation link is missing, already used or replaced by a newer one. Sign up again for a new link."}
-      </p>
+    <LinkNotice
+      title={TITLES[status]}
+      confirm={status === "confirm" ? "Confirm subscription" : undefined}
+      token={token}
+      links={[
+        { to: "/", label: "Home" },
+        ...(again ? [{ to: "/subscribe", label: "Sign up again" }] : []),
+      ]}
+    >
       {status === "confirm" && (
-        <Form method="post" className="gm-notice-form">
-          <input type="hidden" name="token" value={token} />
-          <button type="submit" className="gm-notice-button">
-            Confirm subscription
-          </button>
-        </Form>
+        <>
+          Send the Germomics newsletter to <strong className="gm-ink">{email}</strong>?
+        </>
       )}
-      <div className="gm-notice-links">
-        <Link to="/" className="gm-link">
-          Home
-        </Link>
-        {status === "expired" || status === "invalid" ? (
-          <Link to="/subscribe" className="gm-link">
-            Sign up again
-          </Link>
-        ) : null}
-      </div>
-    </div>
+      {status === "done" && (
+        <>
+          The Germomics newsletter will be sent to <strong className="gm-ink">{email}</strong>.
+          Every email has a link to unsubscribe.
+        </>
+      )}
+      {status === "expired" &&
+        "Confirmation links work for 7 days. Sign up again and we’ll send a new one."}
+      {status === "invalid" &&
+        "This confirmation link is missing, already used or replaced by a newer one. Sign up again for a new link."}
+    </LinkNotice>
   );
 }
