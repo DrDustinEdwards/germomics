@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createSiteApi, type PublishEvent } from "@dustinedwards/site-api";
 import { runConformance } from "@dustinedwards/site-api/conformance";
 import { d1SiteApiStore } from "@dustinedwards/site-api/store";
+import { memoryLimiter } from "@dustinedwards/site-api/testing";
 import { createCarrelAdapter } from "~/lib/carrel/adapter.server";
 import { parseSource } from "~/lib/carrel/source";
 import { resetDb } from "@dustinedwards/devkit/d1";
@@ -27,7 +28,7 @@ const api = createSiteApi({
     { renderDocument },
   ),
   key: KEY,
-  limiter: { limit: async () => ({ success: true }) },
+  limiter: memoryLimiter(),
   store: d1SiteApiStore(e.DB),
   hooks: [
     {

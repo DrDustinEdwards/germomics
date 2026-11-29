@@ -5,8 +5,8 @@
 // scheduled job that failed, stopped or never ran (`cron_runs`, read against the Worker's own job lists). `sha` is the
 // deployed commit, which CI's deploy passes as DEPLOY_SHA (a local build has none). No keys, table names or counts.
 //
-// Not probed: BACKUPS (the backup check reads it, so a dead bucket shows as a stale or failed backup), and the two rate
-// limit bindings (CARREL_RATE_LIMIT, CSP_REPORT_RATE_LIMIT), which have no read that does not spend a request's count.
+// Not probed: BACKUPS (the backup check reads it, so a dead bucket shows as a stale or failed backup), and the rate
+// limit binding CSP_REPORT_RATE_LIMIT, which has no read that does not spend a request's count.
 import {
   aiOutcomeCheck,
   durableObjectCheck,

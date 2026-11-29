@@ -632,7 +632,6 @@ describe("preview", () => {
 });
 
 describe("the mounted handler", () => {
-  const limiter = { limit: async () => ({ success: true }) };
   const meta = new Request("https://germomics.com/api/carrel/v1/meta", {
     headers: { Authorization: `Bearer ${"k".repeat(40)}` },
   });
@@ -641,14 +640,12 @@ describe("the mounted handler", () => {
     const withKey = carrelApi({
       ...e,
       CARREL_SITE_KEY: "k".repeat(40),
-      CARREL_RATE_LIMIT: limiter,
     } as unknown as Env);
     expect(withKey.matches(meta as Request)).toBe(true);
     expect((await withKey.handle(meta.clone() as Request)).status).toBe(200);
     const noKey = carrelApi({
       ...e,
       CARREL_SITE_KEY: undefined,
-      CARREL_RATE_LIMIT: limiter,
     } as unknown as Env);
     expect((await noKey.handle(meta.clone() as Request)).status).toBe(503);
   });
