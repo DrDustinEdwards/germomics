@@ -370,9 +370,7 @@ export function PostDetail({ data }: { data: DetailData }) {
       <h1 className="gm-post-title">{post.title}</h1>
       <div className="gm-post-meta">
         <span>
-          {data.authors?.length
-            ? `Written by ${listText(data.authors)}.`
-            : AUTHOR.byline}
+          {data.authors?.length ? `Written by ${listText(data.authors)}.` : AUTHOR.byline}
         </span>
         {data.series ? <span>{seriesLine(data.series)}</span> : null}
         {post.publishedAt ? (
