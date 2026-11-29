@@ -1,17 +1,7 @@
-// The legal pages (privacy + terms): a clearly-marked "draft, not legal advice" banner and the
-// last-saved date around the page body. Keeping these here means both pages stay consistent and the
-// review status is impossible to miss.
+// Privacy and terms: the last-saved date and a "draft, not legal advice" banner above the page body.
 import { Icon, iconInfo } from "capsomer/react/icons";
+import { formatDate } from "capsomer/behavior/time";
 import { BodyRenderer } from "~/components/content/BodyRenderer";
-
-/** The page's own last save, as "June 22, 2026" (the stored time is UTC). */
-function LegalDate({ updatedAt }: { updatedAt: string }) {
-  const day = new Date(`${updatedAt.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", {
-    dateStyle: "long",
-    timeZone: "UTC",
-  });
-  return <p className="gm-legal-updated">Last updated: {day}</p>;
-}
 
 function ReviewBanner() {
   return (
@@ -38,7 +28,11 @@ export function LegalPage({
   return (
     <article data-context="prose" className="gm-legal">
       <h1 className="gm-legal-title">{title}</h1>
-      {updatedAt ? <LegalDate updatedAt={updatedAt} /> : null}
+      {updatedAt ? (
+        <p className="gm-legal-updated">
+          Last updated: {formatDate(`${updatedAt.slice(0, 10)}T00:00:00Z`, { zone: "UTC" })}
+        </p>
+      ) : null}
       <ReviewBanner />
       <BodyRenderer html={html} page />
     </article>

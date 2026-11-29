@@ -22,7 +22,7 @@ import { wasUpdatedAfterPublish } from "~/lib/seo";
 import { formatDate, timecode } from "capsomer/behavior/time";
 import { BodyRenderer } from "./BodyRenderer";
 import { PostCard } from "./PostCard";
-import { TagLinks } from "./ArticleCard";
+import { TagLinks } from "./TagLinks";
 import { SoundbiteClips } from "./SoundbiteClips";
 import { CopyLink, ShareTimestamp } from "./CopyLink";
 import { AUTHOR } from "~/lib/about";

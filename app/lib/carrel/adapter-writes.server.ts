@@ -22,13 +22,7 @@ import { setEpisodePeople } from "~/lib/people.server";
 import { lcpAboveBody, pageFields, postBodyFields } from "~/lib/render.server";
 import { getShowConfig } from "~/lib/show.server";
 import { findPage, PAGE_ID, pageVersion, type PageRow } from "./pages.server";
-import {
-  parsePageSource,
-  parseSource,
-  SourceError,
-  type ParsedSource,
-  type PersonRef,
-} from "./source";
+import { parsePageSource, parseSource, type ParsedSource, type PersonRef } from "./source";
 import {
   type RenderDocument,
   ID_PATTERN,
@@ -40,10 +34,13 @@ import {
   statusOf,
   versionOf,
   waitingOf,
+  refusing,
   rendered,
   EPISODE_NEEDS,
   IN_TRASH,
 } from "./adapter-support.server";
+
+const UNREADABLE = "The source could not be read.";
 
 export function createWrites(
   env: Env,
@@ -97,25 +94,14 @@ export function createWrites(
     return rows[0] ? (await withPeople(rows))[0] : null;
   }
 
+  const bodyFields = (parsed: ParsedSource, kind: Post["kind"]) =>
+    rendered(() =>
+      postBodyFields(env, parsed.body, lcpAboveBody({ kind, coverImage: parsed.post?.coverImage })),
+    );
+
   async function changeFromSource(source: string, kind: Post["kind"]): Promise<Change> {
-    let parsed;
-    try {
-      parsed = parseSource(source, kind);
-    } catch (err) {
-      throw new RefusedError(
-        err instanceof SourceError ? err.message : "The source could not be read.",
-      );
-    }
-    const fields: Partial<Post> = {
-      ...(await rendered(() =>
-        postBodyFields(
-          env,
-          parsed.body,
-          lcpAboveBody({ kind, coverImage: parsed.post?.coverImage }),
-        ),
-      )),
-      ...parsed.post,
-    };
+    const parsed = await refusing(() => parseSource(source, kind), UNREADABLE);
+    const fields: Partial<Post> = { ...(await bodyFields(parsed, kind)), ...parsed.post };
     if (!parsed.episode) return { fields };
     const { people: refs = [], ...episode } = parsed.episode;
     Object.assign(fields, episode);
@@ -257,12 +243,7 @@ export function createWrites(
   }
 
   async function pageSourceFields(source: string): Promise<Partial<PageRow>> {
-    let parsed;
-    try {
-      parsed = parsePageSource(source);
-    } catch (err) {
-      throw new RefusedError(err instanceof Error ? err.message : "The source could not be read.");
-    }
+    const parsed = await refusing(() => parsePageSource(source), UNREADABLE);
     return {
       ...(parsed.title !== null ? { title: parsed.title.trim() || null } : {}),
       ...(await rendered(() => pageFields(env, parsed.body))),
@@ -317,13 +298,7 @@ export function createWrites(
       ...base,
       ...parsed.post,
       ...episode,
-      ...(await rendered(() =>
-        postBodyFields(
-          env,
-          parsed.body,
-          lcpAboveBody({ kind, coverImage: parsed.post?.coverImage }),
-        ),
-      )),
+      ...(await bodyFields(parsed, kind)),
       slug: current?.slug ?? (id && ID_PATTERN.test(id) ? id : "preview"),
       noindex: true,
     };

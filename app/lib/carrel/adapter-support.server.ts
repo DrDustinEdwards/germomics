@@ -92,13 +92,17 @@ export async function summaryOf(
   };
 }
 
-export async function rendered<T>(run: () => Promise<T>): Promise<T> {
+/** run's result, or its error as a RefusedError Carrel shows. */
+export async function refusing<T>(run: () => T | Promise<T>, fallback: string): Promise<T> {
   try {
     return await run();
   } catch (err) {
-    throw new RefusedError(err instanceof Error ? err.message : "The body could not be rendered.");
+    throw new RefusedError(err instanceof Error ? err.message : fallback);
   }
 }
+
+export const rendered = <T>(run: () => Promise<T>) =>
+  refusing(run, "The body could not be rendered.");
 
 export const EPISODE_NEEDS =
   "An episode goes live with its audio and transcript, which are added in the germomics admin (/admin/episodes).";

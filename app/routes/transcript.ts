@@ -1,18 +1,11 @@
-// WebVTT transcript for an episode, referenced by <podcast:transcript type="text/vtt"> in the
-// feed. Path: /:slug/transcript.vtt — resource route. The stored value is raw WebVTT (verbatim
-// from the source), so it is served as text/vtt with no transformation.
+// An episode's WebVTT transcript at /:slug/transcript.vtt, named by <podcast:transcript> in the feed. The stored value
+// is the WebVTT as written, served unchanged.
 import type { Route } from "./+types/transcript";
 import { getEnv } from "@dustinedwards/site-runtime/context";
-import { getPostBySlug, missingPost } from "~/lib/posts.server";
+import { requirePost } from "~/lib/posts.server";
 
 export async function loader({ params, context }: Route.LoaderArgs) {
-  const env = getEnv(context);
-  const post = await getPostBySlug(env, params.slug);
-  if (!post) throw await missingPost(env, params.slug, "/transcript.vtt");
+  const post = await requirePost(getEnv(context), params.slug, "/transcript.vtt");
   if (!post.transcript) throw new Response("Not found", { status: 404 });
-  return new Response(post.transcript, {
-    headers: {
-      "Content-Type": "text/vtt; charset=utf-8",
-    },
-  });
+  return new Response(post.transcript, { headers: { "Content-Type": "text/vtt; charset=utf-8" } });
 }

@@ -1,5 +1,5 @@
 // germomics data model (Drizzle, D1). FTS5 (posts_fts, content_blocks_fts and their triggers) is not expressible in
-// Drizzle and lives in the raw migrations (drizzle/0000, drizzle/0005). Migration numbers below name where a column came in.
+// Drizzle and lives in the raw migrations (drizzle/0000, drizzle/0005).
 import { sqliteTable, text, integer, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { sql, relations } from "drizzle-orm";
 // JSON shapes stored as TEXT, defined client-safe in lib/types.
@@ -37,13 +37,11 @@ export const posts = sqliteTable(
     seoTitle: text("seo_title"),
     seoDescription: text("seo_description"),
     publishedAt: text("published_at"),
-    // Scheduling gate (0002): a "scheduled" post is status=published with a future publishAt;
-    // public reads hide published posts whose publishAt is still in the future.
+    // A scheduled post is status=published with a future publishAt, hidden until then.
     publishAt: text("publish_at"),
     coverAlt: text("cover_alt"),
     ogImage: text("og_image"),
     ogImageAlt: text("og_image_alt"),
-    // site-api's canonical and noindex search fields (0021).
     canonical: text("canonical"),
     noindex: integer("noindex", { mode: "boolean" }).notNull().default(false),
     createdAt: text("created_at")
@@ -74,16 +72,16 @@ export const posts = sqliteTable(
     sources: text("sources", { mode: "json" }).$type<Source[]>(), // references/credits + image credits
     readingTime: integer("reading_time"), // minutes, computed from body at save
 
-    // 0016: body is Markdown, with its render and RENDER_VERSION; NULL renderVersion means not converted, body still HTML.
+    // body is Markdown with its render; a NULL renderVersion means the body is still HTML.
     bodyHtml: text("body_html"),
     bodyMeta: text("body_meta", { mode: "json" }).$type<BodyMeta>(),
     renderVersion: text("render_version"),
 
-    // 0019: Carrel's trash (when the post was trashed) and the change that scheduled a post not yet live.
+    // Carrel's trash, and the change that scheduled a post not yet live.
     trashedAt: text("trashed_at"),
     scheduleChangeId: text("schedule_change_id"),
 
-    // 0031: site-api's post fields: the post's own credit (null: the show's author), and its series and place in it.
+    // The post's own credit (null: the show's author), and its series and place in it.
     authors: text("authors", { mode: "json" }).$type<string[]>(),
     series: text("series"),
     seriesPart: integer("series_part"),
@@ -131,12 +129,12 @@ export const showConfig = sqliteTable("show_config", {
   explicit: integer("explicit", { mode: "boolean" }).notNull().default(false),
   subscribeLinks: text("subscribe_links", { mode: "json" }).$type<Record<string, string>>(),
   fundingUrl: text("funding_url"),
-  // Tier 2 (0003): up to 3 nested iTunes categories + an optional funding label.
+  // Up to 3 nested iTunes categories and an optional funding label.
   categories: text("categories", { mode: "json" })
     .$type<PodcastCategory[]>()
     .default(sql`'[]'`),
   fundingLabel: text("funding_label"),
-  // 0009: show-level hosts byline; maps to <podcast:person>.
+  // The show's hosts, each a <podcast:person>.
   hosts: text("hosts", { mode: "json" }).$type<Host[]>(),
 });
 
@@ -164,13 +162,13 @@ export const subscribers = sqliteTable(
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     email: text("email").notNull(),
-    // When the person confirmed from the mailed link (0032 folded confirmed_at into this). NULL = pending, never sent the newsletter.
+    // When the person confirmed from the mailed link. NULL = pending, never sent the newsletter.
     consentedAt: text("consented_at"),
     // RFC 8058 one-click unsubscribe token.
     unsubscribeToken: text("unsubscribe_token"),
     // Set on unsubscribe; the row is kept so a re-signup does not resurrect it.
     unsubscribedAt: text("unsubscribed_at"),
-    // (0027) When the one outstanding confirmation link was sent (in its signed payload; cleared once used).
+    // When the one outstanding confirmation link was sent (in its signed payload; cleared once used).
     confirmSentAt: text("confirm_sent_at"),
     createdAt: text("created_at")
       .notNull()
@@ -216,14 +214,14 @@ export const contentBlocks = sqliteTable(
     updatedAt: text("updated_at")
       .notNull()
       .default(sql`(datetime('now'))`),
-    // 0016: a page's value is Markdown, rendered as posts' bodies are (NULL renderVersion: still HTML).
+    // A page's value is Markdown, rendered as posts' bodies are (NULL renderVersion: still HTML).
     bodyHtml: text("body_html"),
     renderVersion: text("render_version"),
   },
   (t) => ({ kindIdx: index("content_blocks_kind_idx").on(t.kind, t.status) }),
 );
 
-// 0031: a Markdown page's history, as post_versions is a post's: the block before each Carrel write.
+// A page's history, as post_versions is a post's: the block before each Carrel write.
 export const contentBlockVersions = sqliteTable(
   "content_block_versions",
   {
@@ -312,7 +310,7 @@ export type NewPerson = typeof people.$inferInsert;
 export type EpisodePerson = typeof episodePeople.$inferSelect;
 export type Soundbite = typeof soundbites.$inferSelect;
 
-// 0019: a renamed post's old slug, which redirects (301) to the post's slug now (app/lib/posts.server.ts).
+// A renamed post's old slug, which redirects (301) to the post's slug now.
 export const postRedirects = sqliteTable("post_redirects", {
   fromSlug: text("from_slug").primaryKey(),
   postId: integer("post_id")

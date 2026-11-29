@@ -1,105 +1,58 @@
-// /unsubscribe?token=...: tokenized unsubscribe. Opening the link only looks the token up and shows
-// a confirm button: mail scanners and link previews open every link in a message, so a GET that
-// changed data would unsubscribe people who never asked. The change happens on POST, from that
-// button or from an RFC 8058 List-Unsubscribe-Post one-click request, and is idempotent. No login,
-// no PII beyond the email the token resolves to. noindex.
-import { Form } from "react-router";
-import { Link } from "capsomer/react/link";
-import { eq } from "drizzle-orm";
+// /unsubscribe?token=...: opening the link only shows a confirm button, because mail scanners and link previews open
+// every link in a message. The change happens on POST, from that button or an RFC 8058 List-Unsubscribe-Post one-click
+// request, and is idempotent. noindex.
 import type { Route } from "./+types/unsubscribe";
 import { getEnv } from "@dustinedwards/site-runtime/context";
-import { getDb } from "~/db/index.server";
-import { subscribers } from "~/db/schema";
 import { formToken } from "~/lib/body.server";
-import { unsubscribe } from "~/lib/newsletter.server";
-
-type Result = {
-  status: "confirm" | "done" | "already" | "invalid";
-  email?: string;
-  token?: string;
-};
-
-async function lookup(env: Env, token: string | null) {
-  if (!token) return null;
-  const rows = await getDb(env)
-    .select({ email: subscribers.email, unsubscribedAt: subscribers.unsubscribedAt })
-    .from(subscribers)
-    .where(eq(subscribers.unsubscribeToken, token))
-    .limit(1);
-  return rows[0] ?? null;
-}
-
-async function unsubscribeToken(env: Env, token: string | null): Promise<Result> {
-  const row = await lookup(env, token);
-  if (!row || !token) return { status: "invalid" };
-  if (row.unsubscribedAt) return { status: "already", email: row.email };
-  await unsubscribe(env, token);
-  return { status: "done", email: row.email };
-}
+import { checkUnsubscribe, unsubscribe } from "~/lib/newsletter.server";
+import { Email, LinkNotice } from "~/components/content/LinkNotice";
 
 export function meta() {
   return [{ title: "Unsubscribe · Germomics" }, { name: "robots", content: "noindex" }];
 }
 
-// Read only: never changes the row (see the header).
-export async function loader({ request, context }: Route.LoaderArgs): Promise<Result> {
-  const token = new URL(request.url).searchParams.get("token");
-  const row = await lookup(getEnv(context), token);
-  if (!row || !token) return { status: "invalid" };
-  if (row.unsubscribedAt) return { status: "already", email: row.email };
-  return { status: "confirm", email: row.email, token };
+export async function loader({ request, context }: Route.LoaderArgs) {
+  return checkUnsubscribe(getEnv(context), new URL(request.url).searchParams.get("token"));
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
   // RFC 8058 one-click: the token can arrive in the POST body or the query string.
   const token = new URL(request.url).searchParams.get("token") || (await formToken(request));
-  return unsubscribeToken(getEnv(context), token);
+  return unsubscribe(getEnv(context), token);
 }
+
+const TITLES = {
+  confirm: "Unsubscribe?",
+  done: "Unsubscribed",
+  already: "Unsubscribed",
+  invalid: "Link not recognized",
+};
 
 export default function Unsubscribe({ loaderData, actionData }: Route.ComponentProps) {
   const { status, email, token } = actionData ?? loaderData;
   return (
-    <div className="gm-notice">
-      <h1 className="gm-notice-title">
-        {status === "invalid"
-          ? "Link not recognized"
-          : status === "confirm"
-            ? "Unsubscribe?"
-            : "Unsubscribed"}
-      </h1>
-      <p className="gm-notice-text">
-        {status === "confirm" && (
-          <>
-            Stop sending the Germomics newsletter to{" "}
-            {email ? <strong className="gm-ink">{email}</strong> : "this address"}?
-          </>
-        )}
-        {status === "done" && (
-          <>
-            {email ? <strong className="gm-ink">{email}</strong> : "You"} has been removed from the
-            Germomics newsletter.
-          </>
-        )}
-        {status === "already" && "You’re already unsubscribed. No further emails will be sent."}
-        {status === "invalid" &&
-          "This unsubscribe link is missing or invalid. If you keep receiving emails, reply to one and we’ll remove you."}
-      </p>
+    <LinkNotice
+      title={TITLES[status]}
+      confirm={status === "confirm" ? "Unsubscribe" : undefined}
+      token={token}
+      links={[
+        { to: "/", label: "Home" },
+        { to: "/subscribe", label: "Re-subscribe" },
+      ]}
+    >
       {status === "confirm" && (
-        <Form method="post" className="gm-notice-form">
-          <input type="hidden" name="token" value={token} />
-          <button type="submit" className="gm-notice-button">
-            Unsubscribe
-          </button>
-        </Form>
+        <>
+          Stop sending the Germomics newsletter to <Email email={email} />?
+        </>
       )}
-      <div className="gm-notice-links">
-        <Link to="/" className="gm-link">
-          Home
-        </Link>
-        <Link to="/subscribe" className="gm-link">
-          Re-subscribe
-        </Link>
-      </div>
-    </div>
+      {status === "done" && (
+        <>
+          <Email email={email} /> has been removed from the Germomics newsletter.
+        </>
+      )}
+      {status === "already" && "You’re already unsubscribed. No further emails will be sent."}
+      {status === "invalid" &&
+        "This unsubscribe link is missing or invalid. If you keep receiving emails, reply to one and we’ll remove you."}
+    </LinkNotice>
   );
 }

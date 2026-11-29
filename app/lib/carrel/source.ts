@@ -137,10 +137,8 @@ export function renderSource(post: SourcePost): string {
     for (const key of Object.keys(EPISODE_KEYS) as (keyof EpisodeFields)[]) values[key] = post[key];
     values.episodeType = post.episodeType ?? "full";
   }
-  const lines = Object.entries(values)
-    .filter(([, v]) => !blank(v))
-    .map(([k, v]) => `${k}: ${JSON.stringify(v)}`);
-  return `---\n${lines.join("\n")}\n---\n${post.body}`;
+  for (const [k, v] of Object.entries(values)) if (blank(v)) delete values[k];
+  return SOURCE.write(values, post.body);
 }
 
 export function parseSource(source: string, kind: "article" | "episode"): ParsedSource {

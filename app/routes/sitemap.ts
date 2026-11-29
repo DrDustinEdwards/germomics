@@ -1,5 +1,4 @@
-// /sitemap.xml — every publicly-visible post (respects publiclyVisible()/publish_at via
-// listPosts) plus the key static pages. Resource route returning raw XML.
+// /sitemap.xml: every visible post and the hub and static pages.
 import { SITE_ORIGIN } from "~/lib/site";
 import type { Route } from "./+types/sitemap";
 import { getEnv } from "@dustinedwards/site-runtime/context";
@@ -40,7 +39,6 @@ export async function loader({ context }: Route.LoaderArgs) {
     { trailingNewline: false },
   );
 
-  // No Cache-Control, as in the feeds: the edge stores it under the pages tag and a publish purges it. Prelum's
-  // sitemapResponse sends its own hour, which the edge does not store.
+  // No Cache-Control, as in feed.site.ts: the edge stores it and a publish purges it.
   return new Response(xml, { headers: { "Content-Type": "application/xml; charset=utf-8" } });
 }

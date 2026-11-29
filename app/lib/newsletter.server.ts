@@ -102,6 +102,32 @@ export function confirmSubscription(env: Env, token: string | null, now = new Da
   return list(env).confirm(token, now);
 }
 
-export function unsubscribe(env: Env, token: string | null, now = new Date()) {
-  return list(env).unsubscribe(token, now);
+export type Unsubscribe = {
+  status: "confirm" | "done" | "already" | "invalid";
+  email?: string;
+  token?: string;
+};
+
+/** Read only, like checkConfirmation: the page's GET. */
+export async function checkUnsubscribe(env: Env, token: string | null): Promise<Unsubscribe> {
+  if (!token) return { status: "invalid" };
+  const [row] = await getDb(env)
+    .select({ email: subscribers.email, unsubscribedAt: subscribers.unsubscribedAt })
+    .from(subscribers)
+    .where(eq(subscribers.unsubscribeToken, token))
+    .limit(1);
+  if (!row) return { status: "invalid" };
+  if (row.unsubscribedAt) return { status: "already", email: row.email };
+  return { status: "confirm", email: row.email, token };
+}
+
+export async function unsubscribe(
+  env: Env,
+  token: string | null,
+  now = new Date(),
+): Promise<Unsubscribe> {
+  const check = await checkUnsubscribe(env, token);
+  if (check.status !== "confirm") return check;
+  await list(env).unsubscribe(token, now);
+  return { status: "done", email: check.email };
 }
