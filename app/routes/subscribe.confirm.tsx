@@ -5,7 +5,7 @@ import type { Route } from "./+types/subscribe.confirm";
 import { getEnv } from "@dustinedwards/site-runtime/context";
 import { checkConfirmation, confirmSubscription, type Confirmation } from "~/lib/newsletter.server";
 import { formToken } from "~/lib/body.server";
-import { Email, LinkNotice } from "~/components/content/LinkNotice";
+import { LinkNotice } from "~/components/content/LinkNotice";
 
 type Result = Confirmation & { token?: string };
 
@@ -45,13 +45,13 @@ export default function ConfirmSubscription({ loaderData, actionData }: Route.Co
     >
       {status === "confirm" && (
         <>
-          Send the Germomics newsletter to <Email email={email} />?
+          Send the Germomics newsletter to <strong className="gm-ink">{email}</strong>?
         </>
       )}
       {status === "done" && (
         <>
-          The Germomics newsletter will be sent to <Email email={email} />. Every email has a link
-          to unsubscribe.
+          The Germomics newsletter will be sent to <strong className="gm-ink">{email}</strong>.
+          Every email has a link to unsubscribe.
         </>
       )}
       {status === "expired" &&

@@ -8,7 +8,6 @@ import { UploadDropzone } from "./UploadDropzone";
 import { decodePeaks, probeDuration } from "capsomer/behavior/player";
 import { WaveformPreview } from "capsomer/react/player";
 import { timecode } from "capsomer/behavior/time";
-import { formatBytes } from "capsomer/behavior/format";
 
 export type AudioState = {
   audioUrl: string;
@@ -72,7 +71,9 @@ export function AudioField({
           <p className="truncate font-mono text-[0.6875rem] text-muted">{value.audioUrl}</p>
           <div className="flex flex-wrap items-center gap-3 font-mono text-[0.6875rem] text-muted">
             <span>dur {timecode((value.audioDuration ?? 0) * 1000)}</span>
-            <span>{value.audioByteSize ? formatBytes(value.audioByteSize) : "size n/a"}</span>
+            <span>
+              {value.audioByteSize ? `${(value.audioByteSize / 1e6).toFixed(1)} MB` : "size n/a"}
+            </span>
             <span>{value.audioMimeType ?? "audio/mpeg"}</span>
             {analyzing ? (
               <span className="flex items-center gap-1 text-accent">

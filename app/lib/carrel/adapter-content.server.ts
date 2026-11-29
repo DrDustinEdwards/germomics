@@ -202,7 +202,6 @@ export function createContent({
       ),
 
     async setTags(id, { tags, expectedVersion, changeId, actor }) {
-      if (await findPage(env, id)) throw new RefusedError("A germomics page has no tags.");
       const current = await existingPost(id, "tagged");
       if (current.trashedAt) throw new RefusedError(IN_TRASH);
       return setFields("tags", id, { changeId, expectedVersion, actor }, { tags });

@@ -5,7 +5,7 @@ import type { Route } from "./+types/unsubscribe";
 import { getEnv } from "@dustinedwards/site-runtime/context";
 import { formToken } from "~/lib/body.server";
 import { checkUnsubscribe, unsubscribe } from "~/lib/newsletter.server";
-import { Email, LinkNotice } from "~/components/content/LinkNotice";
+import { LinkNotice } from "~/components/content/LinkNotice";
 
 export function meta() {
   return [{ title: "Unsubscribe · Germomics" }, { name: "robots", content: "noindex" }];
@@ -42,12 +42,13 @@ export default function Unsubscribe({ loaderData, actionData }: Route.ComponentP
     >
       {status === "confirm" && (
         <>
-          Stop sending the Germomics newsletter to <Email email={email} />?
+          Stop sending the Germomics newsletter to <strong className="gm-ink">{email}</strong>?
         </>
       )}
       {status === "done" && (
         <>
-          <Email email={email} /> has been removed from the Germomics newsletter.
+          <strong className="gm-ink">{email}</strong> has been removed from the Germomics
+          newsletter.
         </>
       )}
       {status === "already" && "You’re already unsubscribed. No further emails will be sent."}

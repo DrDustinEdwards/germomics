@@ -38,6 +38,3 @@ export function LinkNotice({
     </div>
   );
 }
-
-export const Email = ({ email }: { email?: string }) =>
-  email ? <strong className="gm-ink">{email}</strong> : <>this address</>;

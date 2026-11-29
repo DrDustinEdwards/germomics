@@ -4,7 +4,7 @@ import { formatDate, timecode } from "capsomer/behavior/time";
 import { PlayTrackButton } from "capsomer/react/player";
 import type { Post } from "~/db/schema";
 import type { PlayerTrack } from "~/lib/types";
-import { TagLinks } from "./TagLinks";
+import { TagLinks } from "./ArticleCard";
 
 // A listing card on Capsomer's card: the title is a stretched link to the post, the lead is a play button (the
 // episode's track in `queue`) or a read icon, and the tags are their own links. `heading` is h2 right under a page's

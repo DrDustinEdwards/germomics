@@ -5,7 +5,6 @@ import type { Post } from "~/db/schema";
 import type { ImageAttributes } from "~/lib/images";
 import { Picture } from "capsomer/react/picture";
 import { imageOrPlain } from "~/lib/images";
-import { TagLinks } from "./TagLinks";
 
 // Editorial card for the writing index: cover image, title, excerpt, date, reading time, tags. The title is an h2, right
 // under the index's h1.
@@ -35,5 +34,21 @@ export function ArticleCard({ post, image }: { post: Post; image?: ImageAttribut
       </Link>
       <TagLinks tags={(post.tags ?? []).slice(0, 4)} className="gm-article-card-tags" />
     </article>
+  );
+}
+
+/** A post's tags as links to each tag's page; nothing when it has none. */
+export function TagLinks({ tags, className }: { tags: string[]; className: string }) {
+  if (!tags.length) return null;
+  return (
+    <ul className={className} aria-label="Tags">
+      {tags.map((t) => (
+        <li key={t}>
+          <Link to={`/tag/${encodeURIComponent(t)}`} className="gm-tag">
+            {t}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
