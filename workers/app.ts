@@ -7,7 +7,6 @@ import { standardFiles } from "@drdustinedwards/site-helpers/files";
 import { markdownCopies } from "@drdustinedwards/site-helpers/markdown-copy";
 import { tickerFor } from "@dustinedwards/site-runtime/cron-lock/durable-object";
 import { PAGES_CACHE_TAG } from "@dustinedwards/site-runtime/edge-cache";
-import { logEvent } from "@dustinedwards/site-runtime/log";
 import { renderHtml } from "@dustinedwards/site-runtime/render-html";
 import { defineSite, siteRenderer, siteWorker } from "@dustinedwards/site-runtime/worker";
 import { carrelApi } from "../app/lib/carrel/handler.server";
@@ -112,11 +111,7 @@ const site = defineSite<Env>({
     const slug = gameSlug(url.pathname);
     return {
       tags: slug ? [PAGES_CACHE_TAG, gameCacheTag(slug)] : [PAGES_CACHE_TAG],
-      // A database error is logged and the page is served with the default lifetime, not failed.
-      until: await nextPublishAt(env).catch((error) => {
-        logEvent("next_publish_failed", { error }, { level: "error" });
-        return null;
-      }),
+      until: await nextPublishAt(env),
     };
   },
   preloads: FONT_PRELOADS,

@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   adjacentPosts,
   episodesInSeason,
@@ -8,6 +8,7 @@ import {
   listArticles,
   listEpisodes,
   listPosts,
+  nextPublishAt,
   listSeasons,
   postsByGuest,
   postsByTag,
@@ -73,8 +74,32 @@ describe("the publish-on-read gate", () => {
     await add({ slug: "later", publishAt: FUTURE() });
   });
 
-  it("lists only published posts whose time has come, newest first", async () => {
+  it("lists only published posts whose time has come, newest first, and dates the next scheduled one", async () => {
     expect(slugs(await listPosts(e))).toEqual(["live", "was-scheduled"]);
+    expect((await nextPublishAt(e))?.getTime()).toBeGreaterThan(Date.now());
+    const busy = new Error("D1_ERROR: D1 DB is overloaded. Too many resources consumed.");
+    const refuse = () => {
+      throw busy;
+    };
+    const prepare = e.DB.prepare.bind(e.DB);
+    const spies = [
+      vi
+        .spyOn(e.DB, "prepare")
+        .mockImplementation((sql: string) =>
+          sql.includes('min("publish_at")')
+            ? ({ bind: () => ({ raw: refuse, all: refuse, run: refuse, first: refuse }) } as never)
+            : prepare(sql),
+        ),
+      vi.spyOn(console, "error").mockImplementation(() => {}),
+      vi.spyOn(console, "warn").mockImplementation(() => {}),
+    ];
+    try {
+      expect(await nextPublishAt(e)).toBeNull();
+      expect(spies[1]).not.toHaveBeenCalled();
+      expect(spies[2]).toHaveBeenCalledWith(expect.stringContaining("next_publish_failed"));
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
   });
 
   it("hides a draft and a future post from the page unless drafts are asked for", async () => {
