@@ -19,6 +19,7 @@ import { toMatchExpression } from "@drdustinedwards/site-helpers/search";
 import { getDb } from "~/db/index.server";
 import { postRedirects, posts, type Post } from "~/db/schema";
 import { slugify } from "@drdustinedwards/site-helpers/slug";
+import { isDatabaseDown, logEvent } from "@dustinedwards/site-runtime/log";
 import { storedBody } from "~/lib/render.server";
 
 type Kind = "episode" | "article";
@@ -66,13 +67,21 @@ function publiclyVisible(): SQL {
   )!;
 }
 
-/** When the next scheduled post goes live: no write happens then, so a stored page must not outlive it. */
+/**
+ * When the next scheduled post goes live: no write happens then, so a stored page must not outlive it. A failed read
+ * is logged and answers null, so the page is served with the default lifetime; a busy database is a warning.
+ */
 export async function nextPublishAt(env: Env): Promise<Date | null> {
-  const [row] = await getDb(env)
-    .select({ at: min(posts.publishAt) })
-    .from(posts)
-    .where(and(eq(posts.status, "published"), gt(posts.publishAt, new Date().toISOString())));
-  return row?.at ? new Date(row.at) : null;
+  try {
+    const [row] = await getDb(env)
+      .select({ at: min(posts.publishAt) })
+      .from(posts)
+      .where(and(eq(posts.status, "published"), gt(posts.publishAt, new Date().toISOString())));
+    return row?.at ? new Date(row.at) : null;
+  } catch (error) {
+    logEvent("next_publish_failed", { error }, { level: isDatabaseDown(error) ? "warn" : "error" });
+    return null;
+  }
 }
 
 export function isVisibleNow(post: Post): boolean {
