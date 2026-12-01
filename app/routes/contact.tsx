@@ -11,7 +11,7 @@ import { BodyRenderer } from "~/components/content/BodyRenderer";
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageHead({
     path: "/contact",
-    title: loaderData?.title ?? "Contact",
+    title: `${loaderData?.title ?? "Contact"} · Germomics`,
     description:
       "How to reach Germomics by email or by post, with a question about an episode or anything else about the show.",
   });

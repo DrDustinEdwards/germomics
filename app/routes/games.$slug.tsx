@@ -32,7 +32,7 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
   return pageHead({
     path: location.pathname,
     title: `${loaderData.game.title} · Germomics`,
-    description: loaderData.game.tagline,
+    description: `${loaderData.game.title}: ${loaderData.game.tagline} A game on Germomics, the podcast about microbiology and history.`,
     breadcrumbs: gameTrail(loaderData.game),
   });
 }

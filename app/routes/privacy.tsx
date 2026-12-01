@@ -10,7 +10,7 @@ import { LegalPage } from "~/components/content/Legal";
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageHead({
     path: "/privacy",
-    title: loaderData?.title ?? "Privacy policy",
+    title: `${loaderData?.title ?? "Privacy policy"} · Germomics`,
     description:
       "The Germomics privacy policy: what data germomics.com collects when you listen, read or subscribe, and how it is used.",
   });

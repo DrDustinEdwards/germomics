@@ -9,7 +9,7 @@ import { LegalPage } from "~/components/content/Legal";
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageHead({
     path: "/terms",
-    title: loaderData?.title ?? "Terms of use",
+    title: `${loaderData?.title ?? "Terms of use"} · Germomics`,
     description:
       "The Germomics terms of use: the rules for using germomics.com, its podcast episodes, writing, data pages and games.",
   });
