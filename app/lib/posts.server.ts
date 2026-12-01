@@ -67,10 +67,7 @@ function publiclyVisible(): SQL {
   )!;
 }
 
-/**
- * When the next scheduled post goes live: no write happens then, so a stored page must not outlive it. A failed read
- * is logged and answers null, so the page is served with the default lifetime; a busy database is a warning.
- */
+/** When the next scheduled post goes live: no write happens then, so a stored page must not outlive it. A failed read logs and answers null (the default lifetime). */
 export async function nextPublishAt(env: Env): Promise<Date | null> {
   try {
     const [row] = await getDb(env)

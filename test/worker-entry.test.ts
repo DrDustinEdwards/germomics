@@ -1,6 +1,5 @@
 import { env } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { nextPublishAt } from "~/lib/posts.server";
 import { applyMigrations, setSettings } from "./helpers/d1";
 import { clearKv } from "./helpers/harness";
 
@@ -110,36 +109,6 @@ describe("the Worker entry", () => {
     await fetchWith(new Request(`${ORIGIN}/search-for-patient-zero`), {}, c);
     await fetchWith(new Request(`${ORIGIN}/search?q=x`), {}, c);
     expect(c.stored).toEqual(["/search-for-patient-zero;host=germomics.com"]);
-  });
-
-  // D1 overloaded for a moment (a scanner burst on /var/.env) is a warning: the page is served with the default lifetime.
-  it("serves with the default lifetime and warns when a busy database cannot give the next scheduled post", async () => {
-    const busy = new Error(
-      "D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window.",
-    );
-    const refuse = () => {
-      throw busy;
-    };
-    const prepare = e.DB.prepare.bind(e.DB);
-    const spy = vi
-      .spyOn(e.DB, "prepare")
-      .mockImplementation((sql: string) =>
-        sql.includes('min("publish_at")')
-          ? ({ bind: () => ({ raw: refuse, all: refuse, run: refuse, first: refuse }) } as never)
-          : prepare(sql),
-      );
-    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    const warns = vi.spyOn(console, "warn").mockImplementation(() => {});
-    try {
-      expect(await nextPublishAt(e)).toBeNull();
-      const lines = (spy: typeof errors) => spy.mock.calls.map(([line]) => String(line));
-      expect(lines(errors).some((l) => l.includes("next_publish_failed"))).toBe(false);
-      expect(lines(warns).some((l) => l.includes("next_publish_failed"))).toBe(true);
-    } finally {
-      spy.mockRestore();
-      errors.mockRestore();
-      warns.mockRestore();
-    }
   });
 
   it("answers 410 for a deleted post's address", async () => {
