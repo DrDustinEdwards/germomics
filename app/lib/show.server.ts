@@ -43,6 +43,5 @@ export async function upsertShowConfig(env: Env, fields: Partial<ShowConfig>): P
   }
   // First write — seed from defaults merged with the provided fields.
   const { id: _id, ...defaults } = DEFAULT_SHOW;
-  void _id;
   await db.insert(showConfig).values({ ...defaults, ...fields });
 }
