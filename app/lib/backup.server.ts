@@ -29,7 +29,9 @@ const backup = createSiteBackup<Env>({
   ],
 });
 
-export const runBackup = async (env: Env): Promise<void> => void (await backup.runBackup(env));
+export const runBackup = async (env: Env): Promise<void> => {
+  await backup.runBackup(env);
+};
 
 // One pass each, so each has its own four minutes.
 const pass = async (env: Env, name: string) => (await backup.runFilesBackup(env, [name])).files[0];
