@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
-    "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.70.1",
+    "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.70.2",
     "@dustinedwards/d1-dump": "github:DrDustinEdwards/d1-dump#v0.19.1",
     "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v0.52.0",
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.188.0",
@@ -58,7 +58,7 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.70.2",
     "@cloudflare/vitest-plugin": "1.10.0",
-    "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v0.71.0",
+    "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v0.72.0",
     "@react-router/dev": "8.5.3",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "22.20.7",
