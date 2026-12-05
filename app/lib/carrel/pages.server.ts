@@ -30,7 +30,6 @@ export async function pageSummary(b: PageRow): Promise<ContentSummary> {
     title: b.title || b.key,
     status: b.status === "published" ? "published" : "draft",
     path: b.status === "published" ? (PAGE_HREF[b.key] ?? null) : null,
-    publishAt: null,
     publishedAt: null,
     updatedAt: iso(b.updatedAt),
     version: await pageVersion(b),

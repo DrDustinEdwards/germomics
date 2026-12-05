@@ -7,7 +7,6 @@ import {
   type ContentAdapter,
 } from "@dustinedwards/site-api";
 import { SEARCH_FIELDS } from "@dustinedwards/site-api/frontmatter";
-import { utc } from "@dustinedwards/site-api/schedules";
 import { postRedirects, posts, postVersions } from "~/db/schema";
 import { deletePost, snapshotVersion } from "~/lib/admin.server";
 import { pageFields } from "~/lib/render.server";
@@ -52,8 +51,6 @@ export function createContent({
   recordChange,
   refusedForPage,
   showAuthor,
-  updates,
-  waiting,
   withPeople,
   write,
   writePage,
@@ -67,24 +64,13 @@ export function createContent({
     input: Input,
     page: (current: PageRow) => Promise<Partial<PageRow>>,
     post: (current: Item | null) => Promise<Change>,
-    dropUpdate = false,
   ) =>
     pageKeyOf(id)
       ? writePage(event, id, input.changeId, input.expectedVersion, page, input.actor)
-      : write(event, id, input.changeId, input.expectedVersion, post, {
-          dropUpdate,
-          actor: input.actor,
-        });
+      : write(event, id, input.changeId, input.expectedVersion, post, { actor: input.actor });
   // A write of fixed fields to an existing post.
-  const setFields = (
-    event: string,
-    id: string,
-    input: Input,
-    fields: Partial<Item>,
-    dropUpdate = false,
-  ) =>
+  const setFields = (event: string, id: string, input: Input, fields: Partial<Item>) =>
     write(event, id, input.changeId, input.expectedVersion, async () => ({ fields }), {
-      dropUpdate,
       actor: input.actor,
     });
 
@@ -96,7 +82,7 @@ export function createContent({
     filters: ["kind", "tag", "author", "published"],
     publishedAtSettable: true,
 
-    list: (query) => listContent({ db, env, showAuthor, withPeople, waiting }, query),
+    list: (query) => listContent({ db, env, showAuthor, withPeople }, query),
 
     async get(id) {
       const b = await findPage(env, id);
@@ -109,12 +95,11 @@ export function createContent({
         };
       const p = await findPost(id);
       if (!p) return null;
-      const update = await waiting(id);
       return {
-        ...(await summaryOf(p, await showAuthor(), update)),
+        ...(await summaryOf(p, await showAuthor())),
         format: "markdown" as const,
         source: sourceOf(p),
-        version: await versionOf(p, update),
+        version: await versionOf(p),
         ...(p.kind === "episode" && p.transcript?.trim() ? { transcript: p.transcript } : {}),
       };
     },
@@ -156,50 +141,16 @@ export function createContent({
             : (was ?? nowIso());
           return {
             ...change,
-            fields: {
-              ...change.fields,
-              publishedAt,
-              publishAt: null,
-              scheduleChangeId: null,
-            },
+            fields: { ...change.fields, publishedAt },
           };
         },
-        true,
       ),
-
-    schedule: (id, input) =>
-      either("schedule", id, input, refusedForPage("scheduled"), async (current) => {
-        const change = await goingLive(current, input.source);
-        const at = utc(input.publishAt);
-        return {
-          ...change,
-          fields: {
-            ...change.fields,
-            publishAt: at,
-            publishedAt: at,
-            scheduleChangeId: input.changeId,
-          },
-        };
-      }),
 
     unpublish: (id, input) =>
-      either(
-        "unpublish",
-        id,
-        input,
-        refusedForPage("taken down"),
-        async (current) => {
-          if (!current) throw new NotFoundError();
-          return {
-            fields: {
-              status: "draft",
-              publishAt: null,
-              scheduleChangeId: null,
-            },
-          };
-        },
-        true,
-      ),
+      either("unpublish", id, input, refusedForPage("taken down"), async (current) => {
+        if (!current) throw new NotFoundError();
+        return { fields: { status: "draft" } };
+      }),
 
     async setTags(id, { tags, expectedVersion, changeId, actor }) {
       const current = await existingPost(id, "tagged");
@@ -213,7 +164,7 @@ export function createContent({
       if (current.trashedAt) throw new RefusedError(IN_TRASH);
       if (!ID_PATTERN.test(newId) || PAGE_ID.test(newId))
         throw new RefusedError("That id cannot be used as a slug.");
-      const version = await versionOf(current, await waiting(id));
+      const version = await versionOf(current);
       if (version !== expectedVersion) throw new VersionConflictError(version);
       if (newId !== id && (await findPost(newId)))
         throw new RefusedError(`Another post already has the slug ${newId}.`);
@@ -223,9 +174,6 @@ export function createContent({
         { changeId, expectedVersion, actor },
         { slug: newId },
       );
-      await env.DB.prepare("UPDATE scheduled_updates SET content_id = ? WHERE content_id = ?")
-        .bind(newId, id)
-        .run();
       // The new slug is a post's again, so it stops redirecting.
       await db.delete(postRedirects).where(eq(postRedirects.fromSlug, newId));
       const previousPath = everLive(current) ? `/${id}` : null;
@@ -238,11 +186,7 @@ export function createContent({
             set: { postId: current.id },
           });
       }
-      return {
-        ...result,
-        scheduledUpdate: (await waiting(newId)) ?? null,
-        previousPath,
-      };
+      return { ...result, previousPath };
     },
 
     async trash(id, { expectedVersion, changeId, actor }) {
@@ -252,8 +196,7 @@ export function createContent({
         "trash",
         id,
         { changeId, expectedVersion, actor },
-        { trashedAt: nowIso(), status: "draft", publishAt: null, scheduleChangeId: null },
-        true,
+        { trashedAt: nowIso(), status: "draft" },
       );
     },
 
@@ -284,7 +227,7 @@ export function createContent({
         );
       }
       await snapshotVersion(env, current, "transcript", actor?.name);
-      const version = await versionOf(current, await waiting(id));
+      const version = await versionOf(current);
       recordChange("transcript", id, version, changeId);
       return { version };
     },
@@ -292,13 +235,12 @@ export function createContent({
     // Only from the trash; cascades to snapshots, people and redirects.
     async delete(id, { expectedVersion, changeId }) {
       const current = await existingPost(id, "deleted");
-      const version = await versionOf(current, await waiting(id));
+      const version = await versionOf(current);
       if (version !== expectedVersion) throw new VersionConflictError(version);
       if (!current.trashedAt)
         throw new RefusedError(
           "Move this post to the trash first; the trash is deleted after 30 days.",
         );
-      await updates.remove(id).run();
       await deletePost(env, current.id);
       recordChange("delete", id, version, changeId);
     },
@@ -347,7 +289,7 @@ export function createContent({
         .orderBy(postVersions.id);
       const current = {
         state: p,
-        version: await versionOf(p, await waiting(id)),
+        version: await versionOf(p),
         at: iso(p.updatedAt),
       };
       return historyOf<Item>(rows, current, (snap) => versionOf(snap), postChange);
@@ -365,7 +307,7 @@ export function createContent({
       }
       const p = await findPost(id);
       if (!p) return null;
-      if ((await versionOf(p, await waiting(id))) === version) return sourceOf(p);
+      if ((await versionOf(p)) === version) return sourceOf(p);
       const rows = await db.select().from(postVersions).where(eq(postVersions.postId, p.id));
       for (const r of rows) {
         const snap = r.snapshot as Item;

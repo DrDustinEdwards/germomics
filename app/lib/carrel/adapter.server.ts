@@ -2,30 +2,17 @@
 // and the Markdown pages) and the images in BLOG_IMAGES (./media.server.ts). Carrel is the only editor of the writing.
 // Every write snapshots the row into post_versions first and renders with Prelum, refusing a source it cannot render.
 // A version hashes everything Carrel can change, so a rename or two saves in one second never collide.
-// A post scheduled before it was live is a published row with a future publish_at (publiclyVisible hides it); the cron
-// lists it as due and applies it by clearing schedule_change_id. A scheduled update on a live post waits in scheduled_updates.
-import { and, eq, isNotNull, lte } from "drizzle-orm";
+// Carrel holds scheduled posts and publishes each at its time, so the site stores nothing the public may not see yet.
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import {
-  NotFoundError,
-  RefusedError,
-  VersionConflictError,
-  type DueSchedule,
-  type SchedulesAdapter,
-  type SiteAdapter,
-} from "@dustinedwards/site-api";
-import { utc } from "@dustinedwards/site-api/schedules";
+import { RefusedError, type SiteAdapter } from "@dustinedwards/site-api";
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
-import { posts } from "~/db/schema";
-import { snapshotVersion, updatePost } from "~/lib/admin.server";
 import { TEXT_PAGES } from "~/lib/content.server";
-import { setEpisodePeople } from "~/lib/people.server";
 import { libraryMedia, renderMarkdown, RENDER_VERSION } from "~/lib/render.server";
 import { PAGE_HREF, SITE_ORIGIN } from "~/lib/site";
 import { carrelMedia } from "./media.server";
 import { pageKeyOf } from "./pages.server";
 import { parsePageSource } from "./source";
-import { type RenderDocument, statusOf, versionOf, rendered } from "./adapter-support.server";
+import { type RenderDocument, rendered } from "./adapter-support.server";
 import { createContent } from "./adapter-content.server";
 import { createWrites } from "./adapter-writes.server";
 
@@ -38,157 +25,11 @@ export function createCarrelAdapter(
 ): SiteAdapter {
   const writes = createWrites(env, log, options);
   const content = createContent(writes);
-  const { db, changeFromSource, draftPost, findPost, recordChange, updates, waiting, write } =
-    writes;
-
-  const schedules: SchedulesAdapter = {
-    async get(id) {
-      return (await findPost(id)) ? updates.get(id) : null;
-    },
-
-    async update(id, { source, publishAt, expectedVersion, changeId }) {
-      const current = await findPost(id);
-      if (!current) throw new NotFoundError();
-      const before = await waiting(id);
-      const version = await versionOf(current, before);
-      if (version !== expectedVersion) throw new VersionConflictError(version);
-      if (statusOf(current) !== "published")
-        throw new RefusedError("Only a live post takes a scheduled update.");
-      await changeFromSource(source, current.kind); // refused now, not at the time, when it cannot be read or rendered
-      await updates.put(id, { source, publishAt, changeId }).run();
-      const update = { publishAt: utc(publishAt), changeId };
-      const next = await versionOf(current, update);
-      recordChange("schedule.update", id, next, changeId);
-      return {
-        id,
-        version: next,
-        status: "published",
-        changeId,
-        scheduledUpdate: update,
-      };
-    },
-
-    async cancel(id, { expectedVersion, changeId, actor }) {
-      const current = await findPost(id);
-      if (!current) throw new NotFoundError();
-      const update = await waiting(id);
-      const version = await versionOf(current, update);
-      if (version !== expectedVersion) throw new VersionConflictError(version);
-      if (update) {
-        await updates.remove(id).run();
-        const next = await versionOf(current, null);
-        recordChange("schedule.cancel", id, next, changeId);
-        return {
-          id,
-          version: next,
-          status: statusOf(current),
-          changeId,
-          scheduledUpdate: null,
-        };
-      }
-      if (statusOf(current) !== "scheduled")
-        throw new RefusedError("Nothing is scheduled for this post.");
-      // Never live: back to a draft, as an unpublish would.
-      return write(
-        "schedule.cancel",
-        id,
-        changeId,
-        expectedVersion,
-        async () => ({
-          fields: {
-            status: "draft",
-            publishAt: null,
-            publishedAt: null,
-            scheduleChangeId: null,
-          },
-        }),
-        { actor },
-      );
-    },
-
-    // Waiting updates, and posts Carrel scheduled whose time has come and that the hooks have not heard yet.
-    async due({ now, limit }) {
-      const firsts = await db
-        .select({
-          slug: posts.slug,
-          publishAt: posts.publishAt,
-          changeId: posts.scheduleChangeId,
-        })
-        .from(posts)
-        .where(
-          and(
-            eq(posts.status, "published"),
-            isNotNull(posts.scheduleChangeId),
-            lte(posts.publishAt, now.toISOString()),
-          ),
-        )
-        .limit(limit);
-      const due: DueSchedule[] = [
-        ...(await updates.due(now, limit)),
-        ...firsts.map((p) => ({
-          id: p.slug,
-          kind: "publish" as const,
-          publishAt: utc(p.publishAt!),
-          changeId: p.changeId!,
-        })),
-      ];
-      return due.sort((a, b) => a.publishAt.localeCompare(b.publishAt)).slice(0, limit);
-    },
-
-    async apply(id, { kind, publishAt, changeId, now }) {
-      if (new Date(publishAt) > now) return null;
-      const current = await findPost(id);
-      if (kind === "publish") {
-        // Already live by the clock: clearing the change id is what takes it out of `due`.
-        if (
-          !current ||
-          current.status !== "published" ||
-          current.scheduleChangeId !== changeId ||
-          !current.publishAt
-        )
-          return null;
-        if (utc(current.publishAt) !== utc(publishAt)) return null;
-        await updatePost(env, current.id, { scheduleChangeId: null });
-        const version = await versionOf(current, await waiting(id));
-        recordChange("schedule.publish", id, version, changeId);
-        return {
-          id,
-          version,
-          status: "published",
-          changeId,
-          scheduledUpdate: await waiting(id),
-        };
-      }
-      const update = await updates.get(id);
-      if (!update || update.publishAt !== utc(publishAt) || update.changeId !== changeId)
-        return null;
-      const match = { publishAt: update.publishAt, changeId };
-      // Deleted, renamed or taken down since: the update has nothing left to replace.
-      if (!current || statusOf(current) !== "published") {
-        await updates.remove(id, match).run();
-        return null;
-      }
-      const { fields, people: links } = await changeFromSource(update.source, current.kind);
-      await snapshotVersion(env, current, "schedule.apply");
-      await updatePost(env, current.id, fields);
-      if (links) await setEpisodePeople(env, current.id, links);
-      await updates.remove(id, match).run();
-      const version = await versionOf((await findPost(id))!, null);
-      recordChange("schedule.apply", id, version, changeId);
-      return {
-        id,
-        version,
-        status: "published",
-        changeId,
-        scheduledUpdate: null,
-      };
-    },
-  };
+  const { draftPost, recordChange } = writes;
 
   return {
     site: { id: "germomics", name: "Germomics", origin: SITE_ORIGIN },
     content,
-    schedules,
     // The Prelum render every stored body was made with (render.server.ts keeps the constant, checked against Prelum's).
     renderVersion: RENDER_VERSION,
 

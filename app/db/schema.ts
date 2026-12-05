@@ -37,8 +37,6 @@ export const posts = sqliteTable(
     seoTitle: text("seo_title"),
     seoDescription: text("seo_description"),
     publishedAt: text("published_at"),
-    // A scheduled post is status=published with a future publishAt, hidden until then.
-    publishAt: text("publish_at"),
     coverAlt: text("cover_alt"),
     ogImage: text("og_image"),
     ogImageAlt: text("og_image_alt"),
@@ -77,9 +75,8 @@ export const posts = sqliteTable(
     bodyMeta: text("body_meta", { mode: "json" }).$type<BodyMeta>(),
     renderVersion: text("render_version"),
 
-    // Carrel's trash, and the change that scheduled a post not yet live.
+    // Carrel's trash.
     trashedAt: text("trashed_at"),
-    scheduleChangeId: text("schedule_change_id"),
 
     // The post's own credit (null: the show's author), and its series and place in it.
     authors: text("authors", { mode: "json" }).$type<string[]>(),
@@ -321,12 +318,10 @@ export const postRedirects = sqliteTable("post_redirects", {
     .default(sql`(datetime('now'))`),
 });
 
-// site-api's tables (SQL in drizzle/0013, 0018, 0024, 0026 and 0029), mirrored by its ./drizzle export: the scheduled
-// updates, the store (safe retries, hook retries and runs, preview links, webmentions sent, upload duplicates, gone
+// site-api's tables (SQL in drizzle/0018, 0024, 0026 and 0029), mirrored by its ./drizzle export: the store (safe retries, hook retries and runs, preview links, webmentions sent, upload duplicates, gone
 // paths) and the media library (one row per image in BLOG_IMAGES, its byte history and a change log filled by triggers
 // in the migration). Read and written only through site-api's stores; here so drizzle-kit and the schema test see them.
 export {
-  scheduledUpdates,
   siteApiWrites,
   hookRetries,
   previewLinks,

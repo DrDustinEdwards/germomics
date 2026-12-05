@@ -51,7 +51,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
       noindex: post.noindex,
       type: "article",
       article: {
-        published: post.publishedAt ?? post.publishAt,
+        published: post.publishedAt,
         modified: post.updatedAt,
         author,
         tags: post.tags ?? [],

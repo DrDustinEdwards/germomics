@@ -273,26 +273,16 @@ describe("content", () => {
     expect((await open()).status).toBe(404);
   });
 
-  it("lets the hooks hear a scheduled post go live once, when its time comes", async () => {
+  it("refuses a schedule: Carrel holds scheduled posts and publishes each at its time", async () => {
     const made = await json(await put("later", '---\ntitle: "Later"\n---\nBody.', null));
-    const at = new Date(Date.now() + 60_000).toISOString();
-    await post("later/schedule", {
+    const refused = await post("later/schedule", {
       expectedVersion: made.version,
       changeId: "chg_sched",
-      publishAt: at,
+      publishAt: new Date(Date.now() + 60_000).toISOString(),
     });
-    expect((await api.runSchedules({ now: new Date() })).applied).toHaveLength(0);
-    // The minute passes: the post goes live by the clock, and the next pass tells the hooks, once.
-    const past = new Date(Date.now() - 1_000).toISOString();
-    await e.DB.prepare("UPDATE posts SET publish_at = ?, published_at = ? WHERE slug = 'later'")
-      .bind(past, past)
-      .run();
-    heard.length = 0;
-    expect((await api.runSchedules({ now: new Date() })).applied).toHaveLength(1);
-    expect(heard.map((h) => [h.action, h.trigger, h.changeId, h.path])).toEqual([
-      ["publish", "schedule", "chg_sched", "/later"],
-    ]);
-    expect((await api.runSchedules({ now: new Date() })).applied).toHaveLength(0);
+    // 422 while site-api keeps the schedule route (0.53); 404 once the route is gone.
+    expect([404, 422]).toContain(refused.status);
+    expect((await json(await call("/api/carrel/v1/content/later"))).status).toBe("draft");
   });
 });
 

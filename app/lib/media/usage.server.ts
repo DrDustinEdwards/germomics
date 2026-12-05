@@ -5,7 +5,7 @@
 // An image is referenced by its address: germomics.com/media/<key> (relative or absolute), the original or a resized
 // copy. The key is read out of each address found, query and fragment cut.
 import { getDb } from "~/db/index.server";
-import { contentBlocks, people, posts, scheduledUpdates, settings, showConfig } from "~/db/schema";
+import { contentBlocks, people, posts, settings, showConfig } from "~/db/schema";
 import { keyOfAddress, keysAtAddresses } from "@dustinedwards/site-runtime/image";
 import { DEFAULT_ARTWORK, MEDIA_ADDRESS } from "~/lib/site";
 
@@ -24,7 +24,7 @@ export async function mediaPlaces(
   env: Env,
 ): Promise<Array<MediaPlace & { fields: Map<string, string[]> }>> {
   const db = getDb(env);
-  const [postRows, waiting, shows, persons, blocks, sets] = await Promise.all([
+  const [postRows, shows, persons, blocks, sets] = await Promise.all([
     db
       .select({
         slug: posts.slug,
@@ -38,9 +38,6 @@ export async function mediaPlaces(
         sources: posts.sources,
       })
       .from(posts),
-    db
-      .select({ id: scheduledUpdates.contentId, source: scheduledUpdates.source })
-      .from(scheduledUpdates),
     db
       .select({
         id: showConfig.id,
@@ -78,8 +75,6 @@ export async function mediaPlaces(
       ["body", p.body],
     ]);
   }
-  // An update Carrel scheduled on a live article goes live by itself, so what it names is in use now.
-  for (const u of waiting) add("scheduled update", u.id, u.id, [["scheduled update", u.source]]);
   for (const s of shows)
     add("show", String(s.id), s.title, [
       ["show artwork", s.artwork],

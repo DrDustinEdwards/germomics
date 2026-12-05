@@ -4,7 +4,6 @@ import {
   RefusedError,
   type ContentSummary,
   type Revision,
-  type ScheduledUpdate,
 } from "@dustinedwards/site-api";
 import type { Post } from "~/db/schema";
 import { CHANGE_AUTHOR } from "~/lib/admin.server";
@@ -22,7 +21,6 @@ export type Status = ContentSummary["status"];
 export type Item = Post & { people?: PersonRef[] };
 
 export type Actor = { name: string };
-export type Waiting = Pick<ScheduledUpdate, "publishAt" | "changeId"> | null;
 export type Change = {
   fields: Partial<Post>;
   people?: { personId: number; role: string | null; sort: number }[];
@@ -30,10 +28,8 @@ export type Change = {
 
 export const nowIso = () => new Date().toISOString();
 
-export function statusOf(p: Pick<Post, "status" | "publishAt">): Status {
-  if (p.status !== "published") return "draft";
-  return p.publishAt && p.publishAt > nowIso() ? "scheduled" : "published";
-}
+export const statusOf = (p: Pick<Post, "status">): Status =>
+  p.status === "published" ? "published" : "draft";
 
 export const everLive = (p: Post) => !!p.publishedAt && p.publishedAt <= nowIso();
 
@@ -55,36 +51,20 @@ export const sourceOf = (p: Item) =>
     people: p.people ?? [],
   });
 
-/** The trash and a waiting update join the hash only when present, so a post with neither hashes source, status, schedule and slug. */
-export const versionOf = (p: Item, update: Waiting = null): Promise<string> =>
-  contentVersion([
-    sourceOf(p),
-    p.status,
-    p.publishAt ?? null,
-    p.slug,
-    ...(p.trashedAt ? ["trashed", p.trashedAt] : []),
-    ...(update ? [update.publishAt, update.changeId] : []),
-  ]);
+/** The trash joins the hash only when present, so a post outside it hashes source, status and slug. */
+export const versionOf = (p: Item): Promise<string> =>
+  contentVersion([sourceOf(p), p.status, p.slug, ...(p.trashedAt ? ["trashed", p.trashedAt] : [])]);
 
-export const waitingOf = (u: ScheduledUpdate | null): Waiting =>
-  u ? { publishAt: u.publishAt, changeId: u.changeId } : null;
-
-export async function summaryOf(
-  p: Item,
-  show: string,
-  update: Waiting = null,
-): Promise<ContentSummary> {
+export async function summaryOf(p: Item, show: string): Promise<ContentSummary> {
   return {
-    scheduledUpdate: update,
     id: p.slug,
     kind: p.kind,
     title: p.title,
     status: statusOf(p),
     path: p.publishedAt ? `/${p.slug}` : null,
-    publishAt: iso(p.publishAt),
     publishedAt: iso(p.publishedAt),
     updatedAt: iso(p.updatedAt),
-    version: await versionOf(p, update),
+    version: await versionOf(p),
     tags: p.tags ?? [],
     authors: creditOf(p, show),
     ...(p.excerpt ? { excerpt: p.excerpt } : {}),
@@ -111,13 +91,10 @@ export const IN_TRASH = "This post is in the trash. Restore it first.";
 export const CHANGE_NAMES: Record<string, string> = {
   save: "Saved",
   publish: "Published",
-  schedule: "Scheduled",
   unpublish: "Taken off the site",
   tags: "Tags set",
   trash: "Moved to the trash",
   restore: "Restored from the trash",
-  "schedule.apply": "Scheduled update put live",
-  "schedule.cancel": "Schedule canceled",
   audio: "Audio saved in the admin",
   transcript: "Transcript saved",
 };

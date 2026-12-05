@@ -38,7 +38,7 @@ export function buildJsonLd({ post, author, seriesTitle, guests = [], hosts = []
   const image = own ? new URL(own, SITE_ORIGIN).href : undefined;
   const description =
     post.seoDescription ?? post.excerpt ?? htmlToText(post.bodyHtml ?? "").slice(0, 200);
-  const datePublished = post.publishedAt ?? post.publishAt ?? undefined;
+  const datePublished = post.publishedAt ?? undefined;
 
   if (post.kind === "episode") {
     return podcastEpisode({
@@ -201,7 +201,7 @@ export function buildPersonLd(author: PersonLd) {
 /** True when a post was updated on a later calendar day than it was published. */
 export function wasUpdatedAfterPublish(post: Post): boolean {
   if (!post.updatedAt) return false;
-  const pub = post.publishedAt ?? post.publishAt;
+  const pub = post.publishedAt;
   if (!pub) return false;
   return post.updatedAt.slice(0, 10) > pub.slice(0, 10);
 }

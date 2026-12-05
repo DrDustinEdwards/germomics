@@ -1,25 +1,10 @@
 // Post queries: the one place route loaders read content. The only raw statement is the FTS5 MATCH; tag and guest
 // filters parse the JSON columns in JS (the catalog is small).
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  getTableColumns,
-  gt,
-  inArray,
-  isNull,
-  lte,
-  min,
-  or,
-  sql,
-  type SQL,
-} from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { toMatchExpression } from "@drdustinedwards/site-helpers/search";
 import { getDb } from "~/db/index.server";
 import { postRedirects, posts, type Post } from "~/db/schema";
 import { slugify } from "@drdustinedwards/site-helpers/slug";
-import { isDatabaseDown, logEvent } from "@dustinedwards/site-runtime/log";
 import { storedBody } from "~/lib/render.server";
 
 type Kind = "episode" | "article";
@@ -56,37 +41,13 @@ function asCards(
   );
 }
 
-// Publish-on-read gate: visible means published, publishAt not in the future, and not trashed. A scheduled post is
-// status=published with a future publishAt, so it needs no cron to go live. trashedAt is checked too, so no stray row shows.
+// What the public may read: published and not trashed. Carrel holds scheduled posts, so a published row is live now.
 function publiclyVisible(): SQL {
-  const now = new Date().toISOString();
-  return and(
-    eq(posts.status, "published"),
-    isNull(posts.trashedAt),
-    or(isNull(posts.publishAt), lte(posts.publishAt, now)),
-  )!;
-}
-
-/** When the next scheduled post goes live: no write happens then, so a stored page must not outlive it. A failed read logs and answers null (the default lifetime). */
-export async function nextPublishAt(env: Env): Promise<Date | null> {
-  try {
-    const [row] = await getDb(env)
-      .select({ at: min(posts.publishAt) })
-      .from(posts)
-      .where(and(eq(posts.status, "published"), gt(posts.publishAt, new Date().toISOString())));
-    return row?.at ? new Date(row.at) : null;
-  } catch (error) {
-    logEvent("next_publish_failed", { error }, { level: isDatabaseDown(error) ? "warn" : "error" });
-    return null;
-  }
+  return and(eq(posts.status, "published"), isNull(posts.trashedAt))!;
 }
 
 export function isVisibleNow(post: Post): boolean {
-  return (
-    post.status === "published" &&
-    !post.trashedAt &&
-    (!post.publishAt || post.publishAt <= new Date().toISOString())
-  );
+  return post.status === "published" && !post.trashedAt;
 }
 
 export async function listPosts(
