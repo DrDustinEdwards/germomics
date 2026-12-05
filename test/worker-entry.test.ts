@@ -83,8 +83,8 @@ describe("the Worker entry", () => {
     expect(h.render).toHaveBeenCalledTimes(1);
   });
 
-  // A stored page goes to every reader, so the admin's ?preview, which shows drafts, must never reach the Renderer
-  // (CLAUDE.md, Scheduled posts), and an admin save purges.
+  // A stored page goes to every reader, so the admin's ?preview, which shows drafts, must never reach the Renderer,
+  // and an admin save purges.
   it("keeps the signed-in admin and writes out of the stored pages", async () => {
     const c = ctx();
     const { stored, purges } = c;
