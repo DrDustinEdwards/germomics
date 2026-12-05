@@ -62,7 +62,7 @@ const site = defineSite<Env>({
   serverBuild: () => import("virtual:react-router/server-build") as Promise<ServerBuild>,
   mode: import.meta.env.MODE,
   withSecurityHeaders: security.withSecurityHeaders,
-  // https, the bare host, no trailing slash; the podcast feed keeps its slash (CLAUDE.md, Podcast feed).
+  // https, the bare host, no trailing slash; the podcast feed keeps its slash.
   canonical: { host: "germomics.com", except: ["/feed/podcast/"] },
   files: (request, env) =>
     standardFiles({
