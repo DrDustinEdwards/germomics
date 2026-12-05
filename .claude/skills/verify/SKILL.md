@@ -44,8 +44,7 @@ prints `Germomics · microbiology &amp; history`, and `/health` answers `"db":"u
 
 The repo has no browser driver, so use the container's preinstalled Playwright. In a
 cloud session `require('playwright')` works from any directory in a `.cjs` script and
-`chromium.launch()` needs no options. A local session without it needs Playwright
-from elsewhere; do not run `playwright install`. Write the driver as devkit docs/verify.md says.
+`chromium.launch()` needs no options. Write the driver as devkit docs/verify.md says.
 
 ```js
 // <scratchpad>/drive.cjs: cd <scratchpad> && node drive.cjs http://localhost:5173
@@ -87,9 +86,6 @@ const { chromium } = require("playwright");
 })();
 ```
 
-Drive the whole flow (act, see the result, reload and see it hold); repeat the end
-state at 390 px and dark when the change is responsive or themed.
-
 The first run after the server starts also logs `504 (Outdated Optimize Dep)` loads
 while Vite optimizes dependencies; run the script a second time. A `TrustedHTML` or
 hydration error is a finding. `npm run dev` also adds a devkit dev toolbar, which logs
@@ -98,8 +94,7 @@ anything else in the list is a finding.
 
 Stop the dev server you started. `npm run dev` leaves `react-router dev` running when its own process is killed,
 so stop the server by the port you chose, which only your server holds because of
-`--strictPort` (never `pkill` by name: other sessions may run servers on the same
-machine):
+`--strictPort`:
 
 ```sh
 kill $(pgrep -f "react-router dev --port 5173 --strictPort")
