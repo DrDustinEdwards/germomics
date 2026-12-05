@@ -2,7 +2,7 @@
 // objects without the marker, so the health age grows toward its 26 hour warning. Credential tables are left out
 // (`excludeIfPresent`) and the credential-column check refuses any other credential-named column. Audio, images and
 // game assets are copied beside the dumps by backupFiles, each run resuming where the last stopped.
-// Procedure and restore: CLAUDE.md "Backup".
+// Procedure and restore: the d1-dump README.
 //
 // Not backed up, on purpose:
 //   APP_KV                               the AI daily cap counter, the AI draft jobs and the media backfill's cursor:

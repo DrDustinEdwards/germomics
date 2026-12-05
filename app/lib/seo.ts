@@ -231,7 +231,7 @@ const head = defineHead({
 /**
  * The head of a public page from Prelum's defineHead, always on SITE_ORIGIN so a workers.dev copy never claims the
  * page. A description too long for a search result is cut at a word (the share card keeps it whole).
- * /feed/podcast/ keeps its slash: that URL never changes (CLAUDE.md, Podcast feed).
+ * /feed/podcast/ keeps its slash: that URL never changes.
  */
 export function pageHead({ path, ...page }: PageHead) {
   return head({ ...page, path, fullTitle: true, keepTrailingSlash: path === "/feed/podcast/" });
