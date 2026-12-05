@@ -280,7 +280,8 @@ describe("content", () => {
       changeId: "chg_sched",
       publishAt: new Date(Date.now() + 60_000).toISOString(),
     });
-    expect(refused.status).toBe(422);
+    // 422 while site-api keeps the schedule route (0.53); 404 once the route is gone.
+    expect([404, 422]).toContain(refused.status);
     expect((await json(await call("/api/carrel/v1/content/later"))).status).toBe("draft");
   });
 });
