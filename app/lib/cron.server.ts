@@ -3,7 +3,12 @@
 // Every minute: failed hooks rerun, the trash is emptied, the media backfill runs until done,
 // stale renders are re-rendered. Each has 50 seconds so a hung one never runs into the next minute. Nightly jobs'
 // timeouts add up to 18 minutes; the file passes stop a minute before theirs (timeBudgetMs in backup.server.ts).
-import { backupJob, DAILY_MINUTES, type CronJob } from "@dustinedwards/site-runtime/cron";
+import {
+  backupJob,
+  DAILY_MINUTES,
+  siteApiMaintenanceJob,
+  type CronJob,
+} from "@dustinedwards/site-runtime/cron";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { pruneNotFoundJob } from "@dustinedwards/site-runtime/not-found";
 import {
@@ -25,12 +30,7 @@ const MINUTE = 60_000;
 export function cronJobs(env: Env, scheduledTime: Date): Record<string, CronJob[]> {
   return {
     [MINUTE_CRON]: [
-      {
-        name: "site-api-maintenance",
-        everyMinutes: 1,
-        timeoutMs: 50_000,
-        run: () => runCarrelMaintenance(env, scheduledTime),
-      },
+      siteApiMaintenanceJob(() => runCarrelMaintenance(env, scheduledTime)),
       {
         name: "media-backfill",
         everyMinutes: 1,
