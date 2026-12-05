@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   adjacentPosts,
   episodesInSeason,
@@ -8,7 +8,6 @@ import {
   listArticles,
   listEpisodes,
   listPosts,
-  nextPublishAt,
   listSeasons,
   postsByGuest,
   postsByTag,
@@ -19,19 +18,17 @@ import type { Post } from "~/db/schema";
 import { resetDb } from "@dustinedwards/devkit/d1";
 import { applyMigrations } from "./helpers/d1";
 
-// Every public read goes through posts.server, and the publish-on-read gate there is what keeps a
-// draft or a post scheduled into the future off lists, pages, search and feeds. Listing reads also
-// leave out the heavy fields.
+// Every public read goes through posts.server, and its gate keeps a draft or a trashed post off lists, pages, search
+// and feeds. Carrel holds scheduled posts, so the site has none to hide. Listing reads also leave out the heavy fields.
 const e = env as unknown as Env;
 const PAST = "2020-01-01T00:00:00.000Z";
-const FUTURE = () => new Date(Date.now() + 86_400_000).toISOString();
 
 type Row = {
   kind?: string;
   slug: string;
   title?: string;
   status?: string;
-  publishAt?: string | null;
+  trashedAt?: string | null;
   publishedAt?: string | null;
   tags?: string[];
   guests?: { name: string }[];
@@ -41,14 +38,14 @@ type Row = {
 };
 async function add(r: Row): Promise<number> {
   const res = await e.DB.prepare(
-    "INSERT INTO posts (kind, slug, title, status, publish_at, published_at, tags, guests, season_number, episode_number, body, transcript, audio_peaks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WEBVTT', '[1,2]') RETURNING id",
+    "INSERT INTO posts (kind, slug, title, status, trashed_at, published_at, tags, guests, season_number, episode_number, body, transcript, audio_peaks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WEBVTT', '[1,2]') RETURNING id",
   )
     .bind(
       r.kind ?? "article",
       r.slug,
       r.title ?? r.slug,
       r.status ?? "published",
-      r.publishAt ?? null,
+      r.trashedAt ?? null,
       r.publishedAt ?? PAST,
       JSON.stringify(r.tags ?? []),
       JSON.stringify(r.guests ?? []),
@@ -66,68 +63,39 @@ beforeEach(async () => {
   await resetDb(e.DB);
 });
 
-describe("the publish-on-read gate", () => {
+describe("the public gate", () => {
   beforeEach(async () => {
     await add({ slug: "live", publishedAt: "2024-01-01T00:00:00.000Z" });
-    await add({ slug: "was-scheduled", publishAt: PAST, publishedAt: "2023-01-01T00:00:00.000Z" });
+    await add({ slug: "older", publishedAt: "2023-01-01T00:00:00.000Z" });
     await add({ slug: "draft", status: "draft" });
-    await add({ slug: "later", publishAt: FUTURE() });
+    await add({ slug: "binned", trashedAt: PAST });
   });
 
-  it("lists only published posts whose time has come, newest first, and dates the next scheduled one", async () => {
-    expect(slugs(await listPosts(e))).toEqual(["live", "was-scheduled"]);
-    expect((await nextPublishAt(e))?.getTime()).toBeGreaterThan(Date.now());
-    const busy = new Error("D1_ERROR: D1 DB is overloaded. Too many resources consumed.");
-    const refuse = () => {
-      throw busy;
-    };
-    const prepare = e.DB.prepare.bind(e.DB);
-    const spies = [
-      vi
-        .spyOn(e.DB, "prepare")
-        .mockImplementation((sql: string) =>
-          sql.includes('min("publish_at")')
-            ? ({ bind: () => ({ raw: refuse, all: refuse, run: refuse, first: refuse }) } as never)
-            : prepare(sql),
-        ),
-      vi.spyOn(console, "error").mockImplementation(() => {}),
-      vi.spyOn(console, "warn").mockImplementation(() => {}),
-    ];
-    try {
-      expect(await nextPublishAt(e)).toBeNull();
-      expect(spies[1]).not.toHaveBeenCalled();
-      expect(spies[2]).toHaveBeenCalledWith(expect.stringContaining("next_publish_failed"));
-    } finally {
-      for (const spy of spies) spy.mockRestore();
-    }
+  it("lists only published posts outside the trash, newest first", async () => {
+    expect(slugs(await listPosts(e))).toEqual(["live", "older"]);
   });
 
-  it("hides a draft and a future post from the page unless drafts are asked for", async () => {
+  it("hides a draft and a trashed post from the page unless drafts are asked for", async () => {
     expect((await getPostBySlug(e, "live"))?.slug).toBe("live");
-    expect((await getPostBySlug(e, "was-scheduled"))?.slug).toBe("was-scheduled");
     expect(await getPostBySlug(e, "draft")).toBeNull();
-    expect(await getPostBySlug(e, "later")).toBeNull();
+    expect(await getPostBySlug(e, "binned")).toBeNull();
     expect(await getPostBySlug(e, "nope")).toBeNull();
     expect((await getPostBySlug(e, "draft", { includeDrafts: true }))?.slug).toBe("draft");
-    expect((await getPostBySlug(e, "later", { includeDrafts: true }))?.slug).toBe("later");
   });
 
   it("keeps hidden posts out of search, matching every word and a prefix of the last", async () => {
     expect(slugs(await searchPosts(e, "liv"))).toEqual(["live"]);
     expect(await searchPosts(e, "draft")).toEqual([]);
-    expect(await searchPosts(e, "later")).toEqual([]);
+    expect(await searchPosts(e, "binned")).toEqual([]);
     expect(await searchPosts(e, "  ?! ")).toEqual([]);
     expect(await searchPosts(e, "nothing-like-it")).toEqual([]);
   });
 
   it("agrees with the in-JS check on single rows", async () => {
-    const base = { status: "published", publishAt: null } as unknown as Post;
+    const base = { status: "published", trashedAt: null } as unknown as Post;
     expect(isVisibleNow(base)).toBe(true);
-    expect(isVisibleNow({ ...base, publishAt: PAST })).toBe(true);
-    expect(isVisibleNow({ ...base, publishAt: FUTURE() })).toBe(false);
     expect(isVisibleNow({ ...base, status: "draft" })).toBe(false);
-    const now = new Date().toISOString();
-    expect(isVisibleNow({ ...base, publishAt: now })).toBe(true);
+    expect(isVisibleNow({ ...base, trashedAt: PAST })).toBe(false);
   });
 });
 

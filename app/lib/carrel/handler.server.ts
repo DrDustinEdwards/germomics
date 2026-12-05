@@ -5,7 +5,7 @@ import { createCarrelAdapter, type RenderDocument } from "./adapter.server";
 
 /** `renderDocument`: the site's own render of a route, for a preview drawn as the site draws a post (workers/app.ts). */
 export function carrelApi(env: Env, renderDocument?: RenderDocument) {
-  // Store: drizzle/0018. Hooks: a changed live page tells IndexNow and the pages it links to; a schedule has no request for the gateway to purge after, so it purges the stored pages itself.
+  // Store: drizzle/0018. Hooks: a changed live page tells IndexNow and the pages it links to.
   return standardSiteApi({
     adapter: createCarrelAdapter(env, undefined, { renderDocument }),
     key: env.CARREL_SITE_KEY,
@@ -15,7 +15,7 @@ export function carrelApi(env: Env, renderDocument?: RenderDocument) {
   });
 }
 
-/** The per-minute cron job (workers/app.ts). A schedule that fails fails the job and is tried next minute. */
-export async function runCarrelSchedules(env: Env, now: Date): Promise<void> {
-  await carrelApi(env).runSchedulesOrThrow({ now });
+/** The per-minute cron job (workers/app.ts): failed hooks rerun and the trash is emptied. Carrel holds scheduled posts. */
+export async function runCarrelMaintenance(env: Env, now: Date): Promise<void> {
+  await carrelApi(env).runMaintenance({ now });
 }

@@ -15,7 +15,6 @@ import { cronJobs } from "../app/lib/cron.server";
 import { draftPageContext, previewPostContext } from "../app/lib/preview-context";
 import { gameCacheTag } from "../app/lib/games.server";
 import { setPageRenderer } from "@drdustinedwards/site-helpers/lastmod";
-import { nextPublishAt } from "../app/lib/posts.server";
 import { FONT_PRELOADS } from "../app/lib/preloads";
 import { enforceRateLimit } from "../app/lib/security.server";
 import { security } from "../app/lib/security-headers";
@@ -105,14 +104,10 @@ const site = defineSite<Env>({
     ),
   ],
   cacheable: (_request, url) => !under(url.pathname, LIVE),
-  // A 200 is stored a day under the pages tag (a game's also under its own, so a score purges only that page), and no
-  // later than the next scheduled post, which goes live on read with no write to purge on (publiclyVisible).
-  publicPages: async (url, env) => {
+  // A 200 is stored a day under the pages tag (a game's also under its own, so a score purges only that page).
+  publicPages: async (url) => {
     const slug = gameSlug(url.pathname);
-    return {
-      tags: slug ? [PAGES_CACHE_TAG, gameCacheTag(slug)] : [PAGES_CACHE_TAG],
-      until: await nextPublishAt(env),
-    };
+    return { tags: slug ? [PAGES_CACHE_TAG, gameCacheTag(slug)] : [PAGES_CACHE_TAG] };
   },
   preloads: FONT_PRELOADS,
   // Every public page renders inside routes/_site, whose stylesheet (site.css) joins Early Hints and the Carrel preview's.

@@ -17,7 +17,6 @@ const post = (over: Partial<Post>): Post =>
     excerpt: null,
     seoDescription: null,
     publishedAt: "2024-01-02T00:00:00.000Z",
-    publishAt: null,
     updatedAt: "2024-01-02 03:04:05",
     tags: [],
     ogImage: null,
@@ -64,18 +63,14 @@ describe("buildJsonLd", () => {
     );
   });
 
-  it("leaves out the image and keywords when there are none, and falls back to the schedule date", () => {
+  it("leaves out the image, keywords and date when there are none", () => {
     const ld = buildJsonLd({
       ...base,
-      post: post({
-        publishedAt: null,
-        publishAt: "2030-01-01T00:00:00.000Z",
-        updatedAt: undefined,
-      }),
+      post: post({ publishedAt: null, updatedAt: undefined }),
     }) as Record<string, unknown>;
     expect(ld).not.toHaveProperty("image");
     expect(ld).not.toHaveProperty("keywords");
-    expect(ld.datePublished).toBe("2030-01-01T00:00:00.000Z");
+    expect(ld).not.toHaveProperty("datePublished");
   });
 });
 
@@ -97,15 +92,6 @@ describe("wasUpdatedAfterPublish", () => {
       ),
     ).toBe(false);
     expect(wasUpdatedAfterPublish(post({ updatedAt: undefined }))).toBe(false);
-    expect(wasUpdatedAfterPublish(post({ publishedAt: null, publishAt: null }))).toBe(false);
-    expect(
-      wasUpdatedAfterPublish(
-        post({
-          publishedAt: null,
-          publishAt: "2024-01-01T00:00:00.000Z",
-          updatedAt: "2024-02-01 00:00:00",
-        }),
-      ),
-    ).toBe(true);
+    expect(wasUpdatedAfterPublish(post({ publishedAt: null }))).toBe(false);
   });
 });

@@ -8,7 +8,6 @@ import {
   VersionConflictError,
   type WriteResult,
 } from "@dustinedwards/site-api";
-import { d1ScheduledUpdates } from "@dustinedwards/site-api/schedules";
 import {
   contentBlocks,
   contentBlockVersions,
@@ -28,12 +27,10 @@ import {
   ID_PATTERN,
   type Item,
   type Actor,
-  type Waiting,
   type Change,
   nowIso,
   statusOf,
   versionOf,
-  waitingOf,
   refusing,
   rendered,
   EPISODE_NEEDS,
@@ -49,8 +46,6 @@ export function createWrites(
 ) {
   const db = getDb(env);
   const showAuthor = async () => (await getShowConfig(env)).author;
-  const updates = d1ScheduledUpdates(env.DB);
-  const waiting = async (slug: string): Promise<Waiting> => waitingOf(await updates.get(slug));
 
   // posts has no column for Carrel's changeId, so it goes to the Worker log with the id and new version.
   const recordChange = (event: string, id: string, version: string, changeId: string) =>
@@ -128,18 +123,16 @@ export function createWrites(
     };
   }
 
-  // `dropUpdate`: a publish, unpublish or trash drops a waiting update, so the cron never revives it.
   async function write(
     event: string,
     slug: string,
     changeId: string,
     expectedVersion: string | null,
     build: (current: Item | null) => Promise<Change>,
-    { dropUpdate = false, actor }: { dropUpdate?: boolean; actor?: Actor } = {},
+    { actor }: { actor?: Actor } = {},
   ): Promise<WriteResult> {
     const current = await findPost(slug);
-    const update = current ? await waiting(slug) : null;
-    const version = current ? await versionOf(current, update) : null;
+    const version = current ? await versionOf(current) : null;
     if (version !== expectedVersion) throw new VersionConflictError(version);
     if (!current && (!ID_PATTERN.test(slug) || PAGE_ID.test(slug)))
       throw new RefusedError("That id cannot be used as a slug.");
@@ -148,7 +141,7 @@ export function createWrites(
     if (current) {
       if (!(await writeUnchanged(current, fields))) {
         const now = await findPost(slug);
-        throw new VersionConflictError(now ? await versionOf(now, await waiting(slug)) : null);
+        throw new VersionConflictError(now ? await versionOf(now) : null);
       }
       await snapshotVersion(env, current, event, actor?.name);
       id = current.id;
@@ -167,17 +160,14 @@ export function createWrites(
     }
     if (links) await setEpisodePeople(env, id, links);
     const finalSlug = fields.slug ?? slug;
-    if (update && dropUpdate) await updates.remove(finalSlug).run();
-    const left = dropUpdate ? null : update;
     const row = (await findPost(finalSlug))!;
-    const next = await versionOf(row, left);
+    const next = await versionOf(row);
     recordChange(event, finalSlug, next, changeId);
     return {
       id: finalSlug,
       version: next,
       status: statusOf(row),
       changeId,
-      scheduledUpdate: left,
     };
   }
 
@@ -318,8 +308,6 @@ export function createWrites(
     recordChange,
     refusedForPage,
     showAuthor,
-    updates,
-    waiting,
     withPeople,
     write,
     writePage,

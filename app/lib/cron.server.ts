@@ -1,6 +1,6 @@
 // The scheduled jobs, keyed by the cron that fires them (wrangler.jsonc triggers.crons). /health's cronCheck reads
 // every list, so a job whose trigger never fires warns as "never ran".
-// Every minute: scheduled posts go live, failed hooks rerun, the trash is emptied, the media backfill runs until done,
+// Every minute: failed hooks rerun, the trash is emptied, the media backfill runs until done,
 // stale renders are re-rendered. Each has 50 seconds so a hung one never runs into the next minute. Nightly jobs'
 // timeouts add up to 18 minutes; the file passes stop a minute before theirs (timeBudgetMs in backup.server.ts).
 import { backupJob, DAILY_MINUTES, type CronJob } from "@dustinedwards/site-runtime/cron";
@@ -12,24 +12,24 @@ import {
   runGameAssetsBackup,
   runImagesBackup,
 } from "~/lib/backup.server";
-import { runCarrelSchedules } from "~/lib/carrel/handler.server";
+import { runCarrelMaintenance } from "~/lib/carrel/handler.server";
 import { continueMediaBackfill } from "~/lib/media/backfill.server";
 import { runPageDates } from "~/lib/page-dates.server";
 import { rerenderStale } from "~/lib/render.server";
 
-const SCHEDULES_CRON = "* * * * *";
+const MINUTE_CRON = "* * * * *";
 const NIGHTLY_CRON = "17 3 * * *";
 
 const MINUTE = 60_000;
 
 export function cronJobs(env: Env, scheduledTime: Date): Record<string, CronJob[]> {
   return {
-    [SCHEDULES_CRON]: [
+    [MINUTE_CRON]: [
       {
-        name: "schedules",
+        name: "site-api-maintenance",
         everyMinutes: 1,
         timeoutMs: 50_000,
-        run: () => runCarrelSchedules(env, scheduledTime),
+        run: () => runCarrelMaintenance(env, scheduledTime),
       },
       {
         name: "media-backfill",

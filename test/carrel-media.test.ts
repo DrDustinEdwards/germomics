@@ -250,18 +250,12 @@ describe("the library", () => {
     await e.DB.prepare("INSERT INTO people (name, slug, photo) VALUES ('Guest', 'guest', ?)")
       .bind(`https://germomics.com/media/${key}?w=64`)
       .run();
-    await e.DB.prepare(
-      "INSERT INTO scheduled_updates (content_id, source, publish_at, change_id, scheduled_at) VALUES ('later', ?, '2030-01-01T00:00:00.000Z', 'c', '2026-01-01T00:00:00.000Z')",
-    )
-      .bind(`![x](${ORIGIN}/${key})`)
-      .run();
     const got = (await media.get(key))!;
     expect(got.usedBy).toEqual([
       { type: "post", id: "body", title: "body", detail: "body" },
-      { type: "scheduled update", id: "later", title: "later", detail: "scheduled update" },
       { type: "person", id: "guest", title: "Guest", detail: "photo" },
     ]);
-    expect(got.usedCount).toBe(3);
+    expect(got.usedCount).toBe(2);
     await expect(media.delete(key, { changeId: "c" })).rejects.toBeInstanceOf(MediaInUseError);
     expect(await row(key)).not.toBeNull();
 

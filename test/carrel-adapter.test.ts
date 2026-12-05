@@ -156,16 +156,11 @@ describe("saving a draft", () => {
   });
 });
 
-describe("publishing, scheduling and unpublishing", () => {
+describe("publishing and unpublishing", () => {
   it("refuses each of them for an article that does not exist, naming no current version", async () => {
     const v = "a".repeat(32);
     for (const attempt of [
       content.publish("ghost", { expectedVersion: v, changeId: "c" }),
-      content.schedule("ghost", {
-        expectedVersion: v,
-        changeId: "c",
-        publishAt: new Date().toISOString(),
-      }),
       content.unpublish("ghost", { expectedVersion: v, changeId: "c" }),
     ]) {
       const err = await attempt.catch((x) => x);
@@ -185,7 +180,7 @@ describe("publishing, scheduling and unpublishing", () => {
     expect(p1.status).toBe("published");
     expect(logged.at(-1)).toMatchObject({ event: "carrel.publish", id: "pub", changeId: "c1" });
     const first = (await row("pub"))!;
-    expect(first).toMatchObject({ title: "Now titled", body: "<p>y</p>", publish_at: null });
+    expect(first).toMatchObject({ title: "Now titled", body: "<p>y</p>" });
     expect(first.published_at).toBeTruthy();
     const u = await content.unpublish("pub", { expectedVersion: p1.version, changeId: "c2" });
     expect(u.status).toBe("draft");
@@ -196,114 +191,9 @@ describe("publishing, scheduling and unpublishing", () => {
     expect(again.guid).toBe(first.guid);
   });
 
-  it("schedules with the given time, keeps an existing guid, and reports past times as published", async () => {
-    await save("sch", "<p>x</p>");
-    await insert("UPDATE posts SET guid = 'urn:germomics:kept' WHERE slug = 'sch'");
-    const current = (await content.get("sch"))!;
-    const past = "2020-01-02T03:04:05.000Z";
-    const s = await content.schedule("sch", {
-      expectedVersion: current.version,
-      changeId: "c",
-      source: '---\ntitle: "Sched"\n---\n<p>z</p>',
-      publishAt: past,
-    });
-    expect(s.status).toBe("published");
-    expect(logged.at(-1)).toMatchObject({ event: "carrel.schedule" });
-    expect(await row("sch")).toMatchObject({
-      guid: "urn:germomics:kept",
-      publish_at: past,
-      published_at: past,
-      title: "Sched",
-      status: "published",
-    });
-    const doc = (await content.get("sch"))!;
-    expect(doc).toMatchObject({
-      status: "published",
-      publishAt: past,
-      publishedAt: past,
-      path: "/sch",
-    });
-  });
-});
-
-describe("an update scheduled on a live article", () => {
-  const live = async (slug: string) => {
-    const d = await save(slug, '---\ntitle: "Live"\n---\n<p>old</p>');
-    return content.publish(slug, { expectedVersion: d.version, changeId: "c_pub" });
-  };
-  const at = "2030-01-01T15:00:00.000Z";
-
-  it("waits while the live version is served, then the cron pass puts it live once", async () => {
-    const pub = await live("upd");
-    const schedules = adapter.schedules!;
-    const s = await schedules.update("upd", {
-      source: '---\ntitle: "New"\n---\n<p>new</p>',
-      publishAt: at,
-      expectedVersion: pub.version,
-      changeId: "c_upd",
-    });
-    expect(s).toMatchObject({
-      status: "published",
-      scheduledUpdate: { publishAt: at, changeId: "c_upd" },
-    });
-    expect(s.version).not.toBe(pub.version);
-    const doc = (await content.get("upd"))!;
-    expect(doc).toMatchObject({
-      version: s.version,
-      scheduledUpdate: { publishAt: at, changeId: "c_upd" },
-    });
-    expect((await row("upd"))!.body).toBe("<p>old</p>");
-
-    expect(await schedules.due({ now: new Date("2029-12-31T00:00:00Z"), limit: 50 })).toEqual([]);
-    const now = new Date("2030-01-01T15:00:30Z");
-    const [due] = await schedules.due({ now, limit: 50 });
-    expect(due).toMatchObject({ id: "upd", kind: "update", publishAt: at, changeId: "c_upd" });
-    expect(await schedules.apply("upd", { ...due!, now })).toMatchObject({
-      status: "published",
-      scheduledUpdate: null,
-    });
-    expect((await row("upd"))!).toMatchObject({
-      title: "New",
-      body: "<p>new</p>",
-      status: "published",
-    });
-    // Applied, so gone: a second pass changes nothing.
-    expect(await schedules.apply("upd", { ...due!, now })).toBeNull();
-    expect(await schedules.due({ now, limit: 50 })).toEqual([]);
-  });
-
-  it("is dropped by a publish now and by a cancel, and the cancel keeps the article live", async () => {
-    const schedules = adapter.schedules!;
-    const pub = await live("drop");
-    const s = await schedules.update("drop", {
-      source: "<p>later</p>",
-      publishAt: at,
-      expectedVersion: pub.version,
-      changeId: "c1",
-    });
-    const now = await content.publish("drop", { expectedVersion: s.version, changeId: "c2" });
-    expect(now.scheduledUpdate).toBeNull();
-    expect(await schedules.get("drop")).toBeNull();
-
-    const again = await schedules.update("drop", {
-      source: "<p>later</p>",
-      publishAt: at,
-      expectedVersion: now.version,
-      changeId: "c3",
-    });
-    const canceled = await schedules.cancel("drop", {
-      expectedVersion: again.version,
-      changeId: "c4",
-    });
-    expect(canceled).toMatchObject({
-      status: "published",
-      scheduledUpdate: null,
-      version: now.version,
-    });
-    expect(await schedules.get("drop")).toBeNull();
-    await expect(
-      schedules.cancel("drop", { expectedVersion: now.version, changeId: "c5" }),
-    ).rejects.toBeInstanceOf(RefusedError);
+  it("holds no schedules: Carrel holds them and publishes at the time", () => {
+    expect(content.schedule).toBeUndefined();
+    expect(adapter.schedules).toBeUndefined();
   });
 });
 
@@ -319,7 +209,6 @@ describe("reading", () => {
       title: "Draft",
       status: "draft",
       path: null,
-      publishAt: null,
       publishedAt: null,
       updatedAt: "2026-01-02T03:04:05.000Z",
       format: "markdown",
@@ -330,25 +219,13 @@ describe("reading", () => {
     expect(await content.get("missing")).toBeNull();
   });
 
-  it("calls a published row with a future publish time scheduled", async () => {
-    const future = new Date(Date.now() + 3_600_000).toISOString();
-    await insert(
-      "INSERT INTO posts (kind, title, slug, body, status, publish_at) VALUES ('article', 'F', 'f', '', 'published', ?)",
-      future,
-    );
-    expect((await content.get("f"))!.status).toBe("scheduled");
-  });
-
-  it("gives a new version when only the status or schedule changes", async () => {
+  it("gives a new version when only the status changes", async () => {
     await insert(
       "INSERT INTO posts (kind, title, slug, body, status) VALUES ('article', 'S', 's', '', 'draft')",
     );
     const draft = (await content.get("s"))!.version;
     await insert("UPDATE posts SET status = 'published' WHERE slug = 's'");
-    const published = (await content.get("s"))!.version;
-    await insert("UPDATE posts SET publish_at = '2020-01-01T00:00:00.000Z' WHERE slug = 's'");
-    const scheduled = (await content.get("s"))!.version;
-    expect(new Set([draft, published, scheduled]).size).toBe(3);
+    expect((await content.get("s"))!.version).not.toBe(draft);
   });
 
   it("lists articles and episodes, filtered by text and status, newest first, a page at a time", async () => {
@@ -601,19 +478,12 @@ describe("a page", () => {
     expect((await content.get("page.about"))!.path).toBe("/about");
   });
 
-  it("is never created, scheduled or taken down", async () => {
+  it("is never created or taken down", async () => {
     await expect(save("page.new", "x")).rejects.toThrow(RefusedError);
     await block("page:about", "x");
     const { version } = (await content.get("page.about"))!;
     await expect(
       content.unpublish("page.about", { expectedVersion: version, changeId: "c" }),
-    ).rejects.toThrow("live route");
-    await expect(
-      content.schedule("page.about", {
-        expectedVersion: version,
-        changeId: "c",
-        publishAt: "2030-01-01T00:00:00.000Z",
-      }),
     ).rejects.toThrow("live route");
   });
 });
