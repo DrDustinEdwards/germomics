@@ -29,7 +29,7 @@ function store(env: Env): SubscriberStore {
       return row ?? null;
     },
     async upsertPending(email, confirmSentAt) {
-      // Only confirm_sent_at changes: a pending row stays pending and an unsubscribed one stays unsubscribed.
+      // Only confirm_sent_at changes: a pending row stays pending and an unsubscribed one stays unsubscribed until the new link is confirmed.
       await db
         .insert(subscribers)
         .values({ email, unsubscribeToken: crypto.randomUUID(), confirmSentAt })

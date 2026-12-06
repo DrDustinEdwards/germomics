@@ -1,5 +1,5 @@
 // Post writes, apart from posts.server (reads); reached only from Carrel's adapter and the gated episode audio routes.
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "~/db/index.server";
 import { posts, postVersions, type Post } from "~/db/schema";
 import { AUTHOR } from "~/lib/about";
@@ -19,11 +19,23 @@ export async function createDraft(env: Env, kind: "episode" | "article"): Promis
 /** Now, or one second past the stored value: datetime('now') has one-second steps, so two saves in a second would leave updated_at unchanged and the save guard would miss one. */
 export const nextUpdatedAt = sql`max(datetime('now'), datetime(updated_at, '+1 second'))`;
 
-export async function updatePost(env: Env, id: number, fields: Partial<Post>): Promise<void> {
-  await getDb(env)
+/** Saves `fields` on the post. With `expectedUpdatedAt` the write happens only if nobody saved since: false means it did not. */
+export async function updatePost(
+  env: Env,
+  id: number,
+  fields: Partial<Post>,
+  expectedUpdatedAt?: string,
+): Promise<boolean> {
+  const rows = await getDb(env)
     .update(posts)
     .set({ ...fields, updatedAt: nextUpdatedAt })
-    .where(eq(posts.id, id));
+    .where(
+      expectedUpdatedAt === undefined
+        ? eq(posts.id, id)
+        : and(eq(posts.id, id), eq(posts.updatedAt, expectedUpdatedAt)),
+    )
+    .returning({ id: posts.id });
+  return rows.length > 0;
 }
 
 export async function deletePost(env: Env, id: number): Promise<void> {
