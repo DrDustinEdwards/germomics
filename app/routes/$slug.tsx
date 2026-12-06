@@ -14,8 +14,7 @@ import { toPlayerTrack } from "~/lib/posts";
 import { getEpisodeGuests } from "~/lib/people.server";
 import { soundbitesForPost } from "~/lib/soundbites.server";
 import { getShowConfig } from "~/lib/show.server";
-import { buildJsonLd, ogImageFor, pageHead } from "~/lib/seo";
-import { SITE_ORIGIN } from "~/lib/site";
+import { buildJsonLd, ogImageFor, pageHead, safeCanonical } from "~/lib/seo";
 import { postTrail } from "~/lib/trails";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import type { HeadImage } from "@drdustinedwards/site-helpers/head";
@@ -47,7 +46,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
         htmlToText(post.bodyHtml ?? "") ||
         `${post.title}, on Germomics.`,
       image: ogImage,
-      canonical: post.canonical ? new URL(post.canonical, SITE_ORIGIN).href : undefined,
+      canonical: safeCanonical(post.canonical),
       noindex: post.noindex,
       type: "article",
       article: {

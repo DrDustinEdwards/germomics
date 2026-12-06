@@ -24,6 +24,7 @@
 import { splitSource } from "@drdustinedwards/site-helpers/frontmatter";
 import { jsonSource } from "@dustinedwards/site-api/frontmatter";
 import type { Chapter, Guest, Source } from "~/lib/types";
+import { safeCanonical } from "~/lib/seo";
 
 export type PersonRef = { slug: string; role: string | null };
 
@@ -161,7 +162,7 @@ export function parseSource(source: string, kind: "article" | "episode"): Parsed
   // The page reads this as an address (new URL(canonical, site)), so one that cannot be read, or that runs script,
   // is refused here rather than failing every view of the post.
   const canonical = text(v.canonical)?.trim() ?? null;
-  if (canonical && !/^(https?:\/\/[^\s/]+|\/(?![\\/]))\S*$/i.test(canonical))
+  if (canonical && !safeCanonical(canonical))
     problems.push("canonical must be a web address (https://...) or a path on this site (/...).");
   const post: PostFields = {
     title: v.title?.trim() || "Untitled",

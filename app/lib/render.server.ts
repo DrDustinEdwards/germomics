@@ -7,7 +7,7 @@ import type * as Prelum from "@drdustinedwards/site-helpers/render/nomath";
 import { diagramPack } from "~/lib/diagram-pack";
 import { keyOfAddress, keysAtAddresses } from "@dustinedwards/site-runtime/image";
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { and, eq, gt, isNotNull, ne, sql } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
 import { rerenderEach, storedRender } from "@drdustinedwards/site-helpers/stored-render";
 import { getDb } from "~/db/index.server";
@@ -138,7 +138,10 @@ export async function renderMarkdown(
             srcSet: attrs.srcset,
             sizes: attrs.sizes,
             href,
-            sources: attrs.sources.map((s) => ({ type: s.type, srcSet: s.srcset })),
+            sources: attrs.sources.map((s) => ({
+              type: s.type,
+              srcSet: s.srcset,
+            })),
           };
         },
       },
@@ -195,7 +198,10 @@ export async function storedBody(env: Env, row: Stored): Promise<{ html: string;
     },
     {
       render: () =>
-        renderMarkdown(row.body, libraryMedia(env), { lcpAbove: lcpAboveBody(row), env }),
+        renderMarkdown(row.body, libraryMedia(env), {
+          lcpAbove: lcpAboveBody(row),
+          env,
+        }),
       current: async (html) =>
         drawsDiagrams(html)
           ? inlineBlogDiagrams(html, await loadBlogDiagrams(env))
@@ -206,7 +212,10 @@ export async function storedBody(env: Env, row: Stored): Promise<{ html: string;
       },
     },
   );
-  return { html: failed ? inDiagramContext(shown.html) : shown.html, meta: shown.meta };
+  return {
+    html: failed ? inDiagramContext(shown.html) : shown.html,
+    meta: shown.meta,
+  };
 }
 
 /** The page's table of contents: the body's h2s, shown one level down as the page demotes them (BodyRenderer). */
@@ -214,7 +223,12 @@ export function pageToc(meta: BodyMeta): Array<{ level: 2 | 3; id: string; text:
   return meta.toc.filter((t) => t.depth === 2).map((t) => ({ level: 3, id: t.id, text: t.text }));
 }
 
-type PostRow = { id: number; body: string; kind: string | null; coverImage: string | null };
+type PostRow = {
+  id: number;
+  body: string;
+  kind: string | null;
+  coverImage: string | null;
+};
 type PageRow = { key: string; value: string };
 
 /** Re-renders rows one at a time; one that no longer renders goes to `onError`, is left as it is and keeps its updated_at. */
@@ -291,18 +305,75 @@ export async function rerenderUsing(env: Env, key: string): Promise<number> {
   return done;
 }
 
+/** Rows re-rendered per kind per run: a render-version bump is worked off over minutes, not loaded in one invocation. */
+const RERENDER_BATCH = 25;
+
+const RERENDER_CURSOR_KEY = "render:stale-cursor";
+
+/** The next batch after the cursor; once nothing is left past it, the pass starts again from the top. */
+async function batchAfter<K>(
+  after: K | null,
+  load: (after: K | null) => Promise<K[]>,
+): Promise<K[]> {
+  const rows = await load(after);
+  return rows.length || after === null ? rows : load(null);
+}
+
+/**
+ * Re-renders one batch of stale posts and pages (ids first, then Markdown for just that batch). The batch starts past a
+ * cursor kept in APP_KV (the last id taken), so a row that keeps failing to render, and stays stale, is retried once per
+ * pass and never starves the rows behind it. A saved row stops matching the stale predicate on its own.
+ */
 export async function rerenderStale(
   env: Env,
+  batch = RERENDER_BATCH,
 ): Promise<{ posts: number; pages: number; failed: number }> {
   const db = getDb(env);
   const stale = (col: typeof posts.renderVersion | typeof contentBlocks.renderVersion) =>
     and(isNotNull(col), ne(col, RENDER_VERSION));
+  const saved = await env.APP_KV.get<{ post: number | null; page: string | null }>(
+    RERENDER_CURSOR_KEY,
+    "json",
+  );
+  const [postIds, pageKeys] = await Promise.all([
+    batchAfter(saved?.post ?? null, async (after) =>
+      (
+        await db
+          .select({ id: posts.id })
+          .from(posts)
+          .where(and(stale(posts.renderVersion), after === null ? undefined : gt(posts.id, after)))
+          .orderBy(posts.id)
+          .limit(batch)
+      ).map((r) => r.id),
+    ),
+    batchAfter(saved?.page ?? null, async (after) =>
+      (
+        await db
+          .select({ key: contentBlocks.key })
+          .from(contentBlocks)
+          .where(
+            and(
+              eq(contentBlocks.kind, "page"),
+              stale(contentBlocks.renderVersion),
+              after === null ? undefined : gt(contentBlocks.key, after),
+            ),
+          )
+          .orderBy(contentBlocks.key)
+          .limit(batch)
+      ).map((r) => r.key),
+    ),
+  ]);
+  if (postIds.length || pageKeys.length)
+    await env.APP_KV.put(
+      RERENDER_CURSOR_KEY,
+      JSON.stringify({ post: postIds.at(-1) ?? null, page: pageKeys.at(-1) ?? null }),
+    );
+  else if (saved) await env.APP_KV.delete(RERENDER_CURSOR_KEY);
   const [postRows, pageRows] = await Promise.all([
-    db.select(postColumns).from(posts).where(stale(posts.renderVersion)),
-    db
-      .select(pageColumns)
-      .from(contentBlocks)
-      .where(and(eq(contentBlocks.kind, "page"), stale(contentBlocks.renderVersion))),
+    postIds.length ? db.select(postColumns).from(posts).where(inList(posts.id, postIds)) : [],
+    pageKeys.length
+      ? db.select(pageColumns).from(contentBlocks).where(inList(contentBlocks.key, pageKeys))
+      : [],
   ]);
   const { failed } = await rerenderRows(env, postRows, pageRows, (what, err) =>
     logEvent("render.stale-failed", { what, error: err }, { level: "error" }),

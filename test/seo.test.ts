@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "~/db/schema";
-import { buildJsonLd, wasUpdatedAfterPublish } from "~/lib/seo";
+import { buildJsonLd, safeCanonical, wasUpdatedAfterPublish } from "~/lib/seo";
 
 // Search and answer engines read these: the schema.org nodes mirror the page, so a wrong field or a
 // leaked <script> in a description is seen by every crawler. Heading, outline and anchor behavior
@@ -78,20 +78,52 @@ describe("wasUpdatedAfterPublish", () => {
   it("is true only when the update falls on a later calendar day than the publish date", () => {
     expect(
       wasUpdatedAfterPublish(
-        post({ publishedAt: "2024-01-02T23:59:00.000Z", updatedAt: "2024-01-02 23:59:59" }),
+        post({
+          publishedAt: "2024-01-02T23:59:00.000Z",
+          updatedAt: "2024-01-02 23:59:59",
+        }),
       ),
     ).toBe(false);
     expect(
       wasUpdatedAfterPublish(
-        post({ publishedAt: "2024-01-02T00:00:00.000Z", updatedAt: "2024-01-03 00:00:00" }),
+        post({
+          publishedAt: "2024-01-02T00:00:00.000Z",
+          updatedAt: "2024-01-03 00:00:00",
+        }),
       ),
     ).toBe(true);
     expect(
       wasUpdatedAfterPublish(
-        post({ publishedAt: "2024-01-05T00:00:00.000Z", updatedAt: "2024-01-03 00:00:00" }),
+        post({
+          publishedAt: "2024-01-05T00:00:00.000Z",
+          updatedAt: "2024-01-03 00:00:00",
+        }),
       ),
     ).toBe(false);
     expect(wasUpdatedAfterPublish(post({ updatedAt: undefined }))).toBe(false);
     expect(wasUpdatedAfterPublish(post({ publishedAt: null }))).toBe(false);
+  });
+});
+
+describe("safeCanonical", () => {
+  it("keeps an absolute http(s) address and a path on this site", () => {
+    expect(safeCanonical("https://example.com/a?b=1")).toBe("https://example.com/a?b=1");
+    expect(safeCanonical("/other-post")).toBe(`${ORIGIN}/other-post`);
+  });
+
+  it("omits a value that would leave for another host, carry credentials or fail to parse", () => {
+    for (const bad of [
+      "//other.example/path",
+      "/\\other.example",
+      "javascript:alert(1)",
+      "https://user:pw@example.com/",
+      "http://",
+      "not a url",
+      "  ",
+      "",
+      null,
+      undefined,
+    ])
+      expect(safeCanonical(bad), String(bad)).toBeUndefined();
   });
 });
