@@ -13,6 +13,7 @@ import { iconLinks } from "@drdustinedwards/site-helpers/icons";
 import type { Route } from "./+types/root";
 import "./app.css";
 import { getEnv } from "@dustinedwards/site-runtime/context";
+import { cloudflareBeaconPinned, searchForAgentsMeta } from "@dustinedwards/site-runtime/csp";
 import { getSettings, once, siteContentContext } from "~/lib/context.server";
 import { loadSettings, setting } from "~/lib/content.server";
 import { getShowConfig } from "~/lib/show.server";
@@ -26,7 +27,7 @@ import {
 } from "@dustinedwards/site-runtime/deferred-scripts";
 import { PRELOADS } from "~/lib/preloads";
 import { socialLinks } from "~/lib/seo";
-import { NO_PREFETCH } from "~/lib/site";
+import { NO_PREFETCH, SITE_ORIGIN, WEB_ANALYTICS_TOKEN } from "~/lib/site";
 import { LinkPrefetch } from "capsomer/react/link";
 import { ErrorPage, errorTitle } from "capsomer/react/error-page";
 import errorPageCss from "./error-page.css?url";
@@ -67,7 +68,8 @@ export const middleware: Route.MiddlewareFunction[] = [
   },
 ];
 
-// Cloudflare injects the one Web Analytics beacon; the app renders none.
+// The app renders the one Web Analytics beacon and the Search for Agents lines itself: every page leaves with
+// no-transform (workers/app.ts untransformedPages), because Cloudflare's own injection of either drops the page's ETag.
 export async function loader({ context }: Route.LoaderArgs) {
   const env = getEnv(context);
   const [settings, show, seasons] = await Promise.all([
@@ -113,6 +115,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <StreamBuffer deferred={deferred} />
         {/* Every page's own script: the menus, the theme button, the share buttons and hydrate-on-intent (app/site.ts). */}
         <script {...SITE_SCRIPT} defer nonce={nonce} suppressHydrationWarning />
+        {/* Public pages only: the admin is neither counted nor offered to agents. */}
+        {site && searchForAgentsMeta(SITE_ORIGIN).map((line) => <meta key={line.name} {...line} />)}
+        {site && (
+          <script
+            {...cloudflareBeaconPinned(WEB_ANALYTICS_TOKEN)}
+            nonce={nonce}
+            suppressHydrationWarning
+          />
+        )}
       </head>
       <body>
         <LinkPrefetch exclude={NO_PREFETCH}>{children}</LinkPrefetch>

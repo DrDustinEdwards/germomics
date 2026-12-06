@@ -6,7 +6,7 @@ import { d1SiteApiStore, tombstoned } from "@dustinedwards/site-api/store";
 import { standardFiles } from "@drdustinedwards/site-helpers/files";
 import { markdownCopies } from "@drdustinedwards/site-helpers/markdown-copy";
 import { tickerFor } from "@dustinedwards/site-runtime/cron-lock/durable-object";
-import { PAGES_CACHE_TAG, compressUntransformed } from "@dustinedwards/site-runtime/edge-cache";
+import { PAGES_CACHE_TAG } from "@dustinedwards/site-runtime/edge-cache";
 import { renderHtml } from "@dustinedwards/site-runtime/render-html";
 import { defineSite, siteRenderer, siteWorker } from "@dustinedwards/site-runtime/worker";
 import { carrelApi } from "../app/lib/carrel/handler.server";
@@ -54,28 +54,6 @@ const under = (path: string, prefixes: string[]) =>
   prefixes.some(
     (p) => path === p.replace(/\/$/, "") || path.startsWith(p.endsWith("/") ? p : `${p}/`),
   );
-
-// A trial on one page (2026-12-06): Cloudflare's Web Analytics and Search for Agents edits each drop a page's ETag, so
-// a repeat visit downloads the page again. `no-transform` stops both edits (the Worker then compresses the page
-// itself). If the ETag survives here, the rule moves to site-runtime for every page, with the beacon and the search
-// lines written by the site; then this goes.
-const UNTRANSFORMED_TRIAL = "/accessibility";
-function untransformedTrial(response: Response, request: Request): Response {
-  const cacheControl = response.headers.get("Cache-Control");
-  if (
-    new URL(request.url).pathname !== UNTRANSFORMED_TRIAL ||
-    response.status !== 200 ||
-    !cacheControl ||
-    !(response.headers.get("Content-Type") ?? "").startsWith("text/html")
-  )
-    return response;
-  const headers = new Headers(response.headers);
-  headers.set("Cache-Control", `${cacheControl}, no-transform`);
-  return compressUntransformed(
-    new Response(response.body, { status: response.status, headers }),
-    request,
-  );
-}
 
 const gameSlug = (pathname: string) => /^\/games\/([^/.]+)/.exec(pathname)?.[1];
 
@@ -138,16 +116,16 @@ const site = defineSite<Env>({
     tombstoned(response, new URL(request.url).pathname, d1SiteApiStore(env.DB)),
   // Markdown copies at path + .md and on Accept: text/markdown. /llms-full.txt stays the site's own (llmsFull: false):
   // the generated one would print the transcripts.
-  wrap: (handler) => {
-    const copies = markdownCopies(handler, {
+  wrap: (handler) =>
+    markdownCopies(handler, {
       origin: SITE_ORIGIN,
       llmsFull: false,
       siteMarkdown: false,
       skip: (path) => under(path, NO_COPY),
-    });
-    return async (request, env, ctx) =>
-      untransformedTrial(await copies(request, env, ctx), request);
-  },
+    }),
+  // Cloudflare's Web Analytics and Search for Agents edits each drop a page's ETag; no-transform stops both, and
+  // root.tsx writes the beacon and the search lines.
+  untransformedPages: true,
   adminIdle: [{ secret: (env) => env.ADMIN_IDLE_SECRET }],
   cron: cronJobs,
 });

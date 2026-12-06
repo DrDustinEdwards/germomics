@@ -96,7 +96,8 @@ describe("the Worker entry", () => {
       {},
       c,
     );
-    expect(admin.headers.get("Cache-Control")).toBe("private, no-store");
+    // Every HTML page leaves with no-transform (untransformedPages), so the edge edits none and its ETag survives.
+    expect(admin.headers.get("Cache-Control")).toBe("private, no-store, no-transform");
     await fetchWith(new Request(`${ORIGIN}/admin/posts/1`, { method: "POST", body: "x" }), {}, c);
     expect(stored).toHaveLength(1);
     expect(h.render).toHaveBeenCalledTimes(2);
@@ -129,7 +130,7 @@ describe("the Worker entry", () => {
       c,
     );
     expect(gone.status).toBe(410);
-    expect(gone.headers.get("cache-control")).toBe("no-store");
+    expect(gone.headers.get("cache-control")).toBe("no-store, no-transform");
     expect(gone.headers.get("x-robots-tag")).toBe("noindex");
   });
 });
