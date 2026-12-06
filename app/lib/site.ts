@@ -4,6 +4,8 @@ import { shareCard } from "@drdustinedwards/site-helpers/head";
 /** Feed enclosures always point at MEDIA_ORIGIN; every picture is /media/<key> on SITE_ORIGIN (app/lib/images.ts). */
 export const SITE_HOST = "germomics.com";
 export const SITE_ORIGIN = `https://${SITE_HOST}`;
+/** The Cloudflare Web Analytics site token for germomics.com: public, it is in every page's beacon tag. */
+export const WEB_ANALYTICS_TOKEN = "fb451c5c82e24c86b587bef87710b496";
 /** For site-runtime's keyOfAddress and keysAtAddresses. */
 export const MEDIA_ADDRESS = { origins: [SITE_ORIGIN] };
 export const MEDIA_ORIGIN = "https://media.germomics.com";

@@ -15,7 +15,8 @@ const sitePolicy = (nonce: string | undefined) =>
   ({
     nonce,
     nonceStyles: false,
-    cloudflareWebAnalytics: true,
+    // The page writes the pinned beacon itself (root.tsx); the edge injects nothing into a no-transform page.
+    cloudflareWebAnalytics: "manual",
     // Post players, loaded only on the reader's click; `embeds` delegates their features in the Permissions-Policy.
     embeds: true,
     sources: {
