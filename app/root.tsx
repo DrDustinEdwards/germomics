@@ -13,7 +13,7 @@ import { iconLinks } from "@drdustinedwards/site-helpers/icons";
 import type { Route } from "./+types/root";
 import "./app.css";
 import { getEnv } from "@dustinedwards/site-runtime/context";
-import { cloudflareBeaconPinned, searchForAgentsMeta } from "@dustinedwards/site-runtime/csp";
+import { cloudflareBeaconPinned, searchForAgentsMeta } from "@dustinedwards/site-runtime/page-tags";
 import { getSettings, once, siteContentContext } from "~/lib/context.server";
 import { loadSettings, setting } from "~/lib/content.server";
 import { getShowConfig } from "~/lib/show.server";
@@ -27,7 +27,7 @@ import {
 } from "@dustinedwards/site-runtime/deferred-scripts";
 import { PRELOADS } from "~/lib/preloads";
 import { socialLinks } from "~/lib/seo";
-import { NO_PREFETCH, SITE_ORIGIN, WEB_ANALYTICS_BEACON, WEB_ANALYTICS_TOKEN } from "~/lib/site";
+import { NO_PREFETCH, SITE_ORIGIN, WEB_ANALYTICS_TOKEN } from "~/lib/site";
 import { LinkPrefetch } from "capsomer/react/link";
 import { ErrorPage, errorTitle } from "capsomer/react/error-page";
 import errorPageCss from "./error-page.css?url";
@@ -120,7 +120,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {site && (
           <script
             {...cloudflareBeaconPinned(WEB_ANALYTICS_TOKEN)}
-            data-cf-beacon={WEB_ANALYTICS_BEACON}
             nonce={nonce}
             suppressHydrationWarning
           />
