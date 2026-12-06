@@ -163,7 +163,7 @@ export const subscribers = sqliteTable(
     consentedAt: text("consented_at"),
     // RFC 8058 one-click unsubscribe token.
     unsubscribeToken: text("unsubscribe_token"),
-    // Set on unsubscribe; the row is kept so a re-signup does not resurrect it.
+    // Set on unsubscribe; the row is kept. A re-signup mails a new link and stays unsubscribed until that link is confirmed, which clears this.
     unsubscribedAt: text("unsubscribed_at"),
     // When the one outstanding confirmation link was sent (in its signed payload; cleared once used).
     confirmSentAt: text("confirm_sent_at"),

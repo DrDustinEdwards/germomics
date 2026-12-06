@@ -110,7 +110,9 @@ describe("episode audio", () => {
     const id = Number(made.headers.get("Location")!.split("/").pop());
     expect((await getPostById(e, id))!).toMatchObject({ kind: "episode", status: "draft" });
     await updatePost(e, id, { guid: "urn:germomics:sample" });
+    const opened = (await getPostById(e, id))!.updatedAt;
     const payload = JSON.stringify({
+      updatedAt: opened,
       audioUrl: " https://media.germomics.com/ep.mp3 ",
       audioDuration: 61.9,
       audioByteSize: 1000,
@@ -133,6 +135,14 @@ describe("episode audio", () => {
     expect(
       (await e.DB.prepare("SELECT COUNT(*) AS n FROM post_versions").first<{ n: number }>())!.n,
     ).toBe(1);
+    // A save from a page opened before another save is refused and changes nothing.
+    const again = JSON.stringify({ updatedAt: opened, transcript: "stale" });
+    expect(
+      await episode.action(
+        args(form(`/admin/episodes/${id}`, { payload: again }), { id: String(id) }),
+      ),
+    ).toMatchObject({ ok: false });
+    expect((await getPostById(e, id))!.transcript).toBe("WEBVTT");
     // An article is not an episode here.
     const article = await createDraft(e, "article");
     expect(

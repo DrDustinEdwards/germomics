@@ -35,6 +35,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     slug: post.slug,
     title: post.title,
     guid: post.guid,
+    updatedAt: post.updatedAt,
     audio: {
       audioUrl: post.audioUrl ?? "",
       audioDuration: post.audioDuration,
@@ -62,18 +63,30 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   if (!mime.startsWith("audio/"))
     return { ok: false as const, error: "The audio type must be audio/*." };
   const peaks = payload.audioPeaks;
+  const stale = {
+    ok: false as const,
+    error:
+      "This episode was saved elsewhere since you opened it. Reload the page, then save again.",
+  };
+  if (payload.updatedAt !== post.updatedAt) return stale;
   await snapshotVersion(env, post, "audio");
-  await updatePost(env, post.id, {
-    audioUrl,
-    audioDuration: whole(payload.audioDuration),
-    audioByteSize: whole(payload.audioByteSize),
-    audioMimeType: mime,
-    audioPeaks:
-      Array.isArray(peaks) && peaks.every((n) => typeof n === "number")
-        ? (peaks as number[])
-        : null,
-    transcript: text(payload.transcript),
-  });
+  const saved = await updatePost(
+    env,
+    post.id,
+    {
+      audioUrl,
+      audioDuration: whole(payload.audioDuration),
+      audioByteSize: whole(payload.audioByteSize),
+      audioMimeType: mime,
+      audioPeaks:
+        Array.isArray(peaks) && peaks.every((n) => typeof n === "number")
+          ? (peaks as number[])
+          : null,
+      transcript: text(payload.transcript),
+    },
+    post.updatedAt,
+  );
+  if (!saved) return stale;
   return { ok: true as const, message: "Saved." };
 }
 
@@ -83,7 +96,7 @@ export default function EpisodeAudio({ loaderData }: Route.ComponentProps) {
   const [transcript, setTranscript] = useState(loaderData.transcript);
   const save = () => {
     const form = new FormData();
-    form.set("payload", JSON.stringify({ ...audio, transcript }));
+    form.set("payload", JSON.stringify({ ...audio, transcript, updatedAt: loaderData.updatedAt }));
     void fetcher.submit(form, { method: "post" });
   };
   const result = fetcher.data;

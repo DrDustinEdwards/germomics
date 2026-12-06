@@ -58,13 +58,13 @@ export async function listPosts(
   const db = getDb(env);
   const where = [publiclyVisible()];
   if (opts.kind) where.push(eq(posts.kind, opts.kind));
-  const rows = await db
+  const query = db
     .select(cardColumns)
     .from(posts)
     .where(and(...where))
-    .orderBy(desc(posts.publishedAt))
-    .limit(opts.limit ?? 200);
-  return asCards(rows);
+    .orderBy(desc(posts.publishedAt));
+  // No limit means every visible post: tag pages, the archive and sitemaps must not drop the oldest silently.
+  return asCards(await (opts.limit === undefined ? query : query.limit(opts.limit)));
 }
 
 /** Each visible post's cover and body <img>s for the image sitemap, read from the stored render, never re-rendered. data: URLs and the dark half of a themed pair are left out. */

@@ -76,6 +76,16 @@ describe("the public gate", () => {
     expect(slugs(await listPosts(e))).toEqual(["live", "older"]);
   });
 
+  it("lists every visible post when no limit is given, and honors a limit when one is", async () => {
+    for (let i = 0; i < 205; i++)
+      await add({
+        slug: `p${i}`,
+        publishedAt: `2022-01-01T00:00:${String(i % 60).padStart(2, "0")}.000Z`,
+      });
+    expect((await listPosts(e)).length).toBe(207);
+    expect((await listPosts(e, { limit: 3 })).length).toBe(3);
+  });
+
   it("hides a draft and a trashed post from the page unless drafts are asked for", async () => {
     expect((await getPostBySlug(e, "live"))?.slug).toBe("live");
     expect(await getPostBySlug(e, "draft")).toBeNull();
