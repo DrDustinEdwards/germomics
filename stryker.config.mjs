@@ -20,7 +20,6 @@ export default chunkedStryker({
       "app/lib/render.server.ts",
       "app/lib/seo.ts",
       "app/lib/discovery.server.ts",
-      "app/lib/vtt.ts",
     ],
   },
 });

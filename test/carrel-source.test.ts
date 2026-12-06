@@ -78,6 +78,20 @@ describe("the source", () => {
     ).toThrow(/episodeNumber must be a whole number\. chapters must be a list of objects/);
   });
 
+  it("refuses a canonical the page could not read or that runs script", () => {
+    const front = (canonical: string) => `---\ncanonical: ${JSON.stringify(canonical)}\n---\nx`;
+    for (const bad of [
+      "http://",
+      "//evil.example",
+      "javascript:alert(1)",
+      "not a url",
+      "/\\evil.example",
+    ])
+      expect(() => parseSource(front(bad), "article"), bad).toThrow(/canonical must be/);
+    for (const good of ["https://example.com/elsewhere", "/other-post", "http://example.com"])
+      expect(parseSource(front(good), "article").post?.canonical).toBe(good);
+  });
+
   it("writes a decorative feature image as an empty alt, and refuses one that also has alt text", () => {
     const decorative = { ...article, coverAlt: "" };
     const source = renderSource(decorative);

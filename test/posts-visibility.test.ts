@@ -15,6 +15,7 @@ import {
   searchPosts,
 } from "~/lib/posts.server";
 import type { Post } from "~/db/schema";
+import { rerenderUsing } from "~/lib/render.server";
 import { resetDb } from "@dustinedwards/devkit/d1";
 import { applyMigrations } from "./helpers/d1";
 
@@ -89,6 +90,13 @@ describe("the public gate", () => {
     expect(await searchPosts(e, "binned")).toEqual([]);
     expect(await searchPosts(e, "  ?! ")).toEqual([]);
     expect(await searchPosts(e, "nothing-like-it")).toEqual([]);
+  });
+
+  it("counts only live posts toward the 50 it reads from the index", async () => {
+    for (let i = 0; i < 60; i++)
+      await add({ slug: `wip-${i}`, title: "crowding word", status: "draft" });
+    await add({ slug: "answer", title: "crowding word" });
+    expect(slugs(await searchPosts(e, "crowding"))).toEqual(["answer"]);
   });
 
   it("agrees with the in-JS check on single rows", async () => {
@@ -170,5 +178,16 @@ describe("navigation between posts", () => {
     const me = (await getPostBySlug(e, "me"))!;
     expect(slugs(relatedPosts(await listPosts(e), me))).toEqual(["three", "two", "one"]);
     expect(slugs(relatedPosts(await listPosts(e), me, 1))).toEqual(["three"]);
+  });
+});
+
+describe("re-rendering what names a library file", () => {
+  it("finds a post by a key longer than D1's 50-byte LIKE limit", async () => {
+    const key =
+      "carrel/1760000000000-a-long-file-name-for-a-picture-that-is-well-past-fifty-bytes.png";
+    const id = await add({ slug: "with-picture", body: `![x](/media/${key})` });
+    await e.DB.prepare("UPDATE posts SET render_version = 'old' WHERE id = ?").bind(id).run();
+    await add({ slug: "without-picture", body: "no picture" });
+    expect(await rerenderUsing(e, key)).toBe(1);
   });
 });

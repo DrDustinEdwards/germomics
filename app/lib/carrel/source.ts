@@ -158,6 +158,11 @@ export function parseSource(source: string, kind: "article" | "episode"): Parsed
   if (part === 0) problems.push("seriesPart must be 1 or more.");
   if (v.featureImageDecorative && text(v.featureImageAlt))
     problems.push("featureImageDecorative: a decorative picture takes no alt text.");
+  // The page reads this as an address (new URL(canonical, site)), so one that cannot be read, or that runs script,
+  // is refused here rather than failing every view of the post.
+  const canonical = text(v.canonical)?.trim() ?? null;
+  if (canonical && !/^(https?:\/\/[^\s/]+|\/(?![\\/]))\S*$/i.test(canonical))
+    problems.push("canonical must be a web address (https://...) or a path on this site (/...).");
   const post: PostFields = {
     title: v.title?.trim() || "Untitled",
     excerpt: text(v.excerpt),
@@ -171,7 +176,7 @@ export function parseSource(source: string, kind: "article" | "episode"): Parsed
     seoDescription: text(v.description ?? v.seoDescription),
     ogImage: text(v.image),
     ogImageAlt: text(v.imageAlt),
-    canonical: text(v.canonical),
+    canonical,
     noindex: v.noindex ?? false,
     featured: v.featured ?? false,
     sources: objects<Source>("sources", v.sources, problems, {

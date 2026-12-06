@@ -1,6 +1,7 @@
 // Post queries: the one place route loaders read content. The only raw statement is the FTS5 MATCH; tag and guest
 // filters parse the JSON columns in JS (the catalog is small).
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { inList } from "@dustinedwards/site-runtime/d1";
 import { toMatchExpression } from "@drdustinedwards/site-helpers/search";
 import { getDb } from "~/db/index.server";
 import { postRedirects, posts, type Post } from "~/db/schema";
@@ -110,6 +111,17 @@ export async function listFullPosts(env: Env, kind: Kind, limit = 200): Promise<
       bodyHtml: (await storedBody(env, p)).html,
     })),
   );
+}
+
+/** The visible episodes among these ids, as cards, newest first: a draft or trashed episode a person is already linked to stays off the public page. */
+export async function listVisibleEpisodesByIds(env: Env, ids: number[]): Promise<Post[]> {
+  if (!ids.length) return [];
+  const rows = await getDb(env)
+    .select(cardColumns)
+    .from(posts)
+    .where(and(publiclyVisible(), eq(posts.kind, "episode"), inList(posts.id, ids)))
+    .orderBy(desc(posts.publishedAt));
+  return asCards(rows);
 }
 
 export const listEpisodes = (env: Env, limit?: number) =>
@@ -228,7 +240,10 @@ export async function searchPosts(env: Env, rawQuery: string): Promise<Post[]> {
   if (!match) return [];
   const db = getDb(env);
   const idRows = await db.all<{ id: number }>(
-    sql`SELECT f.rowid AS id FROM posts_fts f WHERE posts_fts MATCH ${match} ORDER BY rank LIMIT 50`,
+    // Only live rows count toward the 50: drafts and trashed posts are in the index too, and would crowd out results.
+    sql`SELECT f.rowid AS id FROM posts_fts f JOIN posts p ON p.id = f.rowid
+      WHERE posts_fts MATCH ${match} AND p.status = 'published' AND p.trashed_at IS NULL
+      ORDER BY rank LIMIT 50`,
   );
   const ids = idRows.map((r) => r.id);
   if (!ids.length) return [];

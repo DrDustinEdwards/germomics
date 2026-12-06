@@ -1,4 +1,4 @@
-// An episode's audio: an uploaded MP3 (to media.germomics.com) or an outside URL. The byte size is R2's; duration and
+// An episode's audio: an uploaded MP3 (to media.germomics.com); the address must be on that origin. The byte size is R2's; duration and
 // waveform peaks are worked out in the browser from the decoded file.
 import { useRef, useState } from "react";
 import { Icon, iconSpinner } from "capsomer/react/icons";
