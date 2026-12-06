@@ -7,8 +7,8 @@ import type * as Prelum from "@drdustinedwards/site-helpers/render/nomath";
 import { diagramPack } from "~/lib/diagram-pack";
 import { keyOfAddress, keysAtAddresses } from "@dustinedwards/site-runtime/image";
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import { and, eq, isNotNull, ne } from "drizzle-orm";
-import { inList, likeContains } from "@dustinedwards/site-runtime/d1";
+import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { inList } from "@dustinedwards/site-runtime/d1";
 import { rerenderEach, storedRender } from "@drdustinedwards/site-helpers/stored-render";
 import { getDb } from "~/db/index.server";
 import { contentBlocks, media, posts, type Post } from "~/db/schema";
@@ -266,7 +266,9 @@ const pageColumns = { key: contentBlocks.key, value: contentBlocks.value };
  */
 export async function rerenderUsing(env: Env, key: string): Promise<number> {
   const db = getDb(env);
-  const names = (col: typeof posts.body | typeof contentBlocks.value) => likeContains(col, key);
+  // instr, not LIKE: D1 refuses a LIKE pattern over 50 bytes, and a library key (carrel/<time>-<file name>) is longer.
+  const names = (col: typeof posts.body | typeof contentBlocks.value) =>
+    sql`instr(${col}, ${key}) > 0`;
   const [postRows, pageRows] = await Promise.all([
     db
       .select(postColumns)

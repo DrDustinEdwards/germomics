@@ -127,7 +127,14 @@ describe("people", () => {
         links: [],
       },
     ]);
+    // A draft is not on the public guest page, a published one is, and a trashed one is gone again.
+    expect(await postsByPerson(e, "ada")).toEqual([]);
+    await e.DB.prepare("UPDATE posts SET status = 'published' WHERE id = ?").bind(ep).run();
     expect((await postsByPerson(e, "ada")).map((p) => p.id)).toEqual([ep]);
+    await e.DB.prepare("UPDATE posts SET trashed_at = '2026-01-01T00:00:00Z' WHERE id = ?")
+      .bind(ep)
+      .run();
+    expect(await postsByPerson(e, "ada")).toEqual([]);
     await setEpisodePeople(e, ep, []);
     expect(await getEpisodePeople(e, ep)).toEqual([]);
     expect(await postsByPerson(e, "ada")).toEqual([]);
@@ -143,6 +150,7 @@ describe("people", () => {
       ids.map((personId, sort) => ({ personId, sort })),
     );
     expect(await getEpisodePeople(e, ep)).toHaveLength(120);
+    await e.DB.prepare("UPDATE posts SET status = 'published' WHERE id = ?").bind(ep).run();
     expect(await postsByPerson(e, "guest-0")).toHaveLength(1);
   });
 

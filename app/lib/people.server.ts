@@ -1,10 +1,11 @@
 // People = reusable guest entities (§E). Admin CRUD + episode↔person links, plus a resolver
 // that turns an episode into GuestView[] for the public page — preferring the linked people,
 // falling back to the legacy `guests` JSON column so the 10 migrated episodes keep working.
-import { and, asc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { inList, chunked, rowsPerInsert } from "@dustinedwards/site-runtime/d1";
 import { getDb } from "~/db/index.server";
-import { people, episodePeople, posts, type Person, type Post } from "~/db/schema";
+import { people, episodePeople, type Person, type Post } from "~/db/schema";
+import { listVisibleEpisodesByIds } from "~/lib/posts.server";
 import { slugify, uniqueSlug as uniqueSlugFor } from "@drdustinedwards/site-helpers/slug";
 import type { GuestView, PersonLink } from "~/lib/types";
 
@@ -144,7 +145,7 @@ export async function getEpisodeGuests(env: Env, post: Post): Promise<GuestView[
   }));
 }
 
-/** Episodes that feature a given person (by slug) — for the public guest page. */
+/** The live episodes that feature a given person (by slug), for the public guest page. A draft or trashed one is left out. */
 export async function postsByPerson(env: Env, personSlug: string): Promise<Post[]> {
   const db = getDb(env);
   const personRows = await db.select().from(people).where(eq(people.slug, personSlug)).limit(1);
@@ -155,19 +156,10 @@ export async function postsByPerson(env: Env, personSlug: string): Promise<Post[
     .from(episodePeople)
     .where(eq(episodePeople.personId, person.id));
   if (!links.length) return [];
-  const rows = await db
-    .select()
-    .from(posts)
-    .where(
-      and(
-        eq(posts.kind, "episode"),
-        inList(
-          posts.id,
-          links.map((l) => l.postId),
-        ),
-      ),
-    );
-  return rows;
+  return listVisibleEpisodesByIds(
+    env,
+    links.map((l) => l.postId),
+  );
 }
 
 export async function getPersonBySlug(env: Env, slug: string): Promise<Person | null> {
