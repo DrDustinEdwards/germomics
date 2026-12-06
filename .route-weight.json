@@ -1,9 +1,7 @@
 {
   "enforce": true,
   "budget_bytes": 170000,
-  "signed_in": [
-    "routes/admin"
-  ],
+  "signed_in": ["routes/admin"],
   "routes": {
     "routes/games.$slug": {
       "budget_bytes": 209700,
