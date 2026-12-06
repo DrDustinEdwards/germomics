@@ -12,10 +12,30 @@ import {
   podcastSeries,
   sameAs,
 } from "@drdustinedwards/site-helpers/schema";
+import { isHttpUrl, isSameOriginPath } from "@dustinedwards/site-runtime/url";
 import { htmlToText } from "@drdustinedwards/site-helpers/text";
 import { DEFAULT_CARD, SITE_ADDRESS, SITE_ORIGIN, type Address } from "~/lib/site";
 
 export type TocItem = { level: 2 | 3; id: string; text: string };
+
+/**
+ * The canonical a stored value may put in the head, or undefined. An absolute http(s) address without a username or
+ * password stands as it is; a path on this site (one leading slash) is resolved against SITE_ORIGIN. Anything else
+ * (`//host`, a script URL, text that is not an address) is omitted, so a bad value never moves the page to another
+ * host or throws while the head is built.
+ */
+export function safeCanonical(stored: string | null | undefined): string | undefined {
+  const value = stored?.trim();
+  if (!value) return undefined;
+  try {
+    if (isSameOriginPath(value)) return new URL(value, SITE_ORIGIN).href;
+    if (!isHttpUrl(value)) return undefined;
+    const url = new URL(value);
+    return url.username || url.password ? undefined : url.href;
+  } catch {
+    return undefined;
+  }
+}
 
 export function ogImageFor(post: Post): { src: string; alt: string | null } | null {
   if (post.ogImage) return { src: post.ogImage, alt: post.ogImageAlt };
@@ -51,11 +71,18 @@ export function buildJsonLd({ post, author, seriesTitle, guests = [], hosts = []
       episodeNumber: post.episodeNumber,
       durationSeconds: post.audioDuration,
       audio: post.audioUrl
-        ? { url: post.audioUrl, type: post.audioMimeType, bytes: post.audioByteSize }
+        ? {
+            url: post.audioUrl,
+            type: post.audioMimeType,
+            bytes: post.audioByteSize,
+          }
         : null,
       series: { name: seriesTitle, url: `${SITE_ORIGIN}/` },
       hosts: hosts.length
-        ? hosts.map((h) => ({ name: h.name, url: "href" in h ? h.href : undefined }))
+        ? hosts.map((h) => ({
+            name: h.name,
+            url: "href" in h ? h.href : undefined,
+          }))
         : [{ name: author }],
       guests,
     });
@@ -85,7 +112,11 @@ type ShowLike = {
 
 type SiteLdOpts = { address?: Partial<Address>; sameAs?: readonly string[] };
 
-type SocialHandles = { facebook?: string; twitter?: string; instagram?: string };
+type SocialHandles = {
+  facebook?: string;
+  twitter?: string;
+  instagram?: string;
+};
 export type SocialLink = { platform: string; label: string; url: string };
 
 export function socialLinks(s: SocialHandles): SocialLink[] {
@@ -96,7 +127,12 @@ export function socialLinks(s: SocialHandles): SocialLink[] {
       label: "Facebook",
       url: `https://www.facebook.com/${s.facebook}`,
     });
-  if (s.twitter) links.push({ platform: "x", label: "X", url: `https://x.com/${s.twitter}` });
+  if (s.twitter)
+    links.push({
+      platform: "x",
+      label: "X",
+      url: `https://x.com/${s.twitter}`,
+    });
   if (s.instagram)
     links.push({
       platform: "instagram",
@@ -153,7 +189,11 @@ export function buildDatasetLd(page: Dataset, description: string) {
     name: page.title,
     description,
     url: `${SITE_ORIGIN}/data/${page.slug}`,
-    creator: { "@type": "Organization", name: "Germomics", url: `${SITE_ORIGIN}/` },
+    creator: {
+      "@type": "Organization",
+      name: "Germomics",
+      url: `${SITE_ORIGIN}/`,
+    },
     isAccessibleForFree: true,
     variableMeasured: [
       ...new Set([
@@ -234,5 +274,10 @@ const head = defineHead({
  * /feed/podcast/ keeps its slash: that URL never changes.
  */
 export function pageHead({ path, ...page }: PageHead) {
-  return head({ ...page, path, fullTitle: true, keepTrailingSlash: path === "/feed/podcast/" });
+  return head({
+    ...page,
+    path,
+    fullTitle: true,
+    keepTrailingSlash: path === "/feed/podcast/",
+  });
 }

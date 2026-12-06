@@ -49,7 +49,11 @@ beforeEach(async () => {
 describe("a save", () => {
   it("stores the render: figures sized from the media library, the lead at 520px, an unknown image as written", async () => {
     const fields = await postBodyFields(e, BODY, false);
-    expect(fields).toMatchObject({ body: BODY, renderVersion: RENDER_VERSION, readingTime: 1 });
+    expect(fields).toMatchObject({
+      body: BODY,
+      renderVersion: RENDER_VERSION,
+      readingTime: 1,
+    });
     const html = fields.bodyHtml;
     expect(html).toContain('<figure class="width-wide">');
     expect(html).toContain(`srcset="/media/${LEAD}.webp?w=520 520w`);
@@ -81,7 +85,13 @@ describe("a read", () => {
 
   it("serves the stored HTML while its version is Prelum's, and renders a stale one in memory", async () => {
     expect(
-      (await storedBody(e, { ...row, body: "fresh", renderVersion: RENDER_VERSION })).html,
+      (
+        await storedBody(e, {
+          ...row,
+          body: "fresh",
+          renderVersion: RENDER_VERSION,
+        })
+      ).html,
     ).toBe(`<div data-render-version="${RENDER_VERSION}"><p>stored</p></div>`);
     expect((await storedBody(e, { ...row, body: "fresh", renderVersion: "0" })).html).toBe(
       `<div data-render-version="${RENDER_VERSION}"><p>fresh</p></div>`,
@@ -122,6 +132,24 @@ describe("the nightly re-render", () => {
       body_html: null,
       render_version: null,
     });
+  });
+});
+
+describe("the stale re-render batch", () => {
+  it("renders one bounded batch per run and leaves the rest stale for the next", async () => {
+    for (const n of [1, 2, 3])
+      await e.DB.exec(
+        `INSERT INTO posts (kind, title, slug, body, body_html, render_version, status) VALUES ('article', 'S${n}', 's${n}', 'Words ${n}', '<p>old</p>', '0', 'published')`,
+      );
+    expect(await rerenderStale(e, 2)).toMatchObject({ posts: 2, failed: 0 });
+    const stale = () =>
+      e.DB.prepare("SELECT count(*) AS n FROM posts WHERE render_version != ?")
+        .bind(RENDER_VERSION)
+        .first<{ n: number }>();
+    expect((await stale())?.n).toBe(1);
+    expect(await rerenderStale(e, 2)).toMatchObject({ posts: 1, failed: 0 });
+    expect((await stale())?.n).toBe(0);
+    expect(await rerenderStale(e, 2)).toMatchObject({ posts: 0, pages: 0 });
   });
 });
 

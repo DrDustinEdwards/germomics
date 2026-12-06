@@ -86,6 +86,7 @@ describe("the source", () => {
       "javascript:alert(1)",
       "not a url",
       "/\\evil.example",
+      "https://user:pw@example.com/x",
     ])
       expect(() => parseSource(front(bad), "article"), bad).toThrow(/canonical must be/);
     for (const good of ["https://example.com/elsewhere", "/other-post", "http://example.com"])
