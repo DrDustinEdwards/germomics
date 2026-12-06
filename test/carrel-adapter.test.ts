@@ -192,8 +192,8 @@ describe("publishing and unpublishing", () => {
   });
 
   it("holds no schedules: Carrel holds them and publishes at the time", () => {
-    expect(content.schedule).toBeUndefined();
-    expect(adapter.schedules).toBeUndefined();
+    expect("schedule" in content).toBe(false);
+    expect("schedules" in adapter).toBe(false);
   });
 });
 
