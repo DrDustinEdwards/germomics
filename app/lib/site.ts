@@ -6,6 +6,15 @@ export const SITE_HOST = "germomics.com";
 export const SITE_ORIGIN = `https://${SITE_HOST}`;
 /** The Cloudflare Web Analytics site token for germomics.com: public, it is in every page's beacon tag. */
 export const WEB_ANALYTICS_TOKEN = "fb451c5c82e24c86b587bef87710b496";
+// The beacon's settings, the ones Cloudflare's own injection wrote. `r: 1` sends each report to this site's own
+// /cdn-cgi/rum: cloudflareinsights.com answers 404 for a zone whose beacon Cloudflare manages (measured 2026-12-06),
+// so without it nothing is counted. Until site-runtime's cloudflareBeaconPinned writes them itself.
+export const WEB_ANALYTICS_BEACON = JSON.stringify({
+  version: "2024.11.0",
+  token: WEB_ANALYTICS_TOKEN,
+  r: 1,
+  spa: 2,
+});
 /** For site-runtime's keyOfAddress and keysAtAddresses. */
 export const MEDIA_ADDRESS = { origins: [SITE_ORIGIN] };
 export const MEDIA_ORIGIN = "https://media.germomics.com";
