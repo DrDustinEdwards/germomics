@@ -1,10 +1,9 @@
 // Double opt-in over `subscribers` (site-runtime's ./newsletter): an address stays pending until its owner opens the mailed signed link, and an unsubscribed one needs that confirmation too.
-import { and, eq, isNull } from "drizzle-orm";
+import { newsletter, type Confirmation } from "@dustinedwards/site-runtime/newsletter";
 import {
-  newsletter,
-  type Confirmation,
-  type SubscriberStore,
-} from "@dustinedwards/site-runtime/newsletter";
+  drizzleSubscriberStore,
+  unsubscribeFlow,
+} from "@dustinedwards/site-runtime/newsletter-drizzle";
 import { sendEmail } from "@dustinedwards/site-runtime/email";
 import { renderEmail, verification } from "capsomer/email";
 import { getDb } from "~/db/index.server";
@@ -13,46 +12,9 @@ import { SITE_ORIGIN } from "~/lib/site";
 
 export type { Confirmation };
 
-function store(env: Env): SubscriberStore {
-  const db = getDb(env);
-  return {
-    async find(email) {
-      const [row] = await db
-        .select({
-          confirmedAt: subscribers.consentedAt,
-          unsubscribedAt: subscribers.unsubscribedAt,
-          confirmSentAt: subscribers.confirmSentAt,
-        })
-        .from(subscribers)
-        .where(eq(subscribers.email, email))
-        .limit(1);
-      return row ?? null;
-    },
-    async upsertPending(email, confirmSentAt) {
-      // Only confirm_sent_at changes: a pending row stays pending and an unsubscribed one stays unsubscribed until the new link is confirmed.
-      await db
-        .insert(subscribers)
-        .values({ email, unsubscribeToken: crypto.randomUUID(), confirmSentAt })
-        .onConflictDoUpdate({ target: subscribers.email, set: { confirmSentAt } });
-    },
-    async confirm(email, confirmSentAt, at) {
-      const updated = await db
-        .update(subscribers)
-        .set({ consentedAt: at, unsubscribedAt: null, confirmSentAt: null })
-        .where(and(eq(subscribers.email, email), eq(subscribers.confirmSentAt, confirmSentAt)))
-        .returning({ email: subscribers.email });
-      return updated.length > 0;
-    },
-    async unsubscribe(token, at) {
-      const updated = await db
-        .update(subscribers)
-        .set({ unsubscribedAt: at })
-        .where(and(eq(subscribers.unsubscribeToken, token), isNull(subscribers.unsubscribedAt)))
-        .returning({ email: subscribers.email });
-      return updated.length > 0;
-    },
-  };
-}
+// This site's table has one confirmation column, consented_at.
+const store = (env: Env) =>
+  drizzleSubscriberStore(getDb(env), subscribers, { confirmed: ["consentedAt"] });
 
 function list(env: Env) {
   return newsletter({
@@ -102,32 +64,10 @@ export function confirmSubscription(env: Env, token: string | null, now = new Da
   return list(env).confirm(token, now);
 }
 
-export type Unsubscribe = {
-  status: "confirm" | "done" | "already" | "invalid";
-  email?: string;
-  token?: string;
-};
+const unsubscribing = (env: Env) => unsubscribeFlow(getDb(env), subscribers, store(env));
 
 /** Read only, like checkConfirmation: the page's GET. */
-export async function checkUnsubscribe(env: Env, token: string | null): Promise<Unsubscribe> {
-  if (!token) return { status: "invalid" };
-  const [row] = await getDb(env)
-    .select({ email: subscribers.email, unsubscribedAt: subscribers.unsubscribedAt })
-    .from(subscribers)
-    .where(eq(subscribers.unsubscribeToken, token))
-    .limit(1);
-  if (!row) return { status: "invalid" };
-  if (row.unsubscribedAt) return { status: "already", email: row.email };
-  return { status: "confirm", email: row.email, token };
-}
+export const checkUnsubscribe = (env: Env, token: string | null) => unsubscribing(env).check(token);
 
-export async function unsubscribe(
-  env: Env,
-  token: string | null,
-  now = new Date(),
-): Promise<Unsubscribe> {
-  const check = await checkUnsubscribe(env, token);
-  if (check.status !== "confirm") return check;
-  await list(env).unsubscribe(token, now);
-  return { status: "done", email: check.email };
-}
+export const unsubscribe = (env: Env, token: string | null, now = new Date()) =>
+  unsubscribing(env).unsubscribe(token, now);
