@@ -6,7 +6,7 @@ import {
   useLocation,
   useMatches,
 } from "react-router";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { SITE_SCRIPT } from "virtual:islands";
 import { iconLinks } from "@drdustinedwards/site-helpers/icons";
 
@@ -94,6 +94,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const hydrates = routeHydrates(useMatches());
   const deferred = pageDeferred(hydrates);
   const site = useLocation().pathname.startsWith("/admin") ? undefined : "germomics";
+  // Whether the page is counted and offered to agents is decided once, by the document the server sent: a client
+  // navigation from the admin to a public page must not make React create the beacon `<script src>`, which the page's
+  // Trusted Types policy refuses. The beacon follows client navigations itself (`spa: 2`).
+  const [counted] = useState(() => site !== undefined);
   return (
     <html lang="en" {...documentAttrs({ site })}>
       <head>
@@ -116,8 +120,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* Every page's own script: the menus, the theme button, the share buttons and hydrate-on-intent (app/site.ts). */}
         <script {...SITE_SCRIPT} defer nonce={nonce} suppressHydrationWarning />
         {/* Public pages only: the admin is neither counted nor offered to agents. */}
-        {site && searchForAgentsMeta(SITE_ORIGIN).map((line) => <meta key={line.name} {...line} />)}
-        {site && (
+        {counted &&
+          searchForAgentsMeta(SITE_ORIGIN).map((line) => <meta key={line.name} {...line} />)}
+        {counted && (
           <script
             {...cloudflareBeaconPinned(WEB_ANALYTICS_TOKEN)}
             nonce={nonce}
