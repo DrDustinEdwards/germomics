@@ -37,6 +37,6 @@
     "0031_post_fields_and_page_history.sql": "9bb83ce0b70bd78c0ac35ebf82c1e3d23ff3f100e5c1c88441079c409c0d1c48",
     "0032_drop_unused_columns.sql": "b4e7b5db93a88b473985141f3a9c0398200b5da2d63bbce373d99440e1932d95",
     "0033_drop_site_schedules.sql": "b2c3f30f5a53cd3da2ef8c6ef7ae0925067dffb74fc15283b734377999bb8cbd",
-    "0034_media_rights.sql": "8d4c5c77c242f71aff93cae8eca466a564eb0489702f480144cb260acb88a4f8"
+    "0034_media_rights.sql": "21357fb270b515e0ae2c1f3bb2833705d83ec4e1e4afe05d0070a9b709f99804"
   }
 }
