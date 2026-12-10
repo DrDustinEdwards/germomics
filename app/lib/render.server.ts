@@ -3,7 +3,6 @@
 // HTML while its renderVersion is Prelum's (storedBody); the cron re-renders stale rows (rerenderStale).
 // Picture sizes come from the media library (D1 `media`); an image the library lacks is written unsized.
 // A NULL renderVersion row predates drizzle/0016 and is served as its saved HTML. Prelum loads on first use.
-import type * as Prelum from "@drdustinedwards/site-helpers/render/nomath";
 import { diagramPack } from "~/lib/diagram-pack";
 import { keyOfAddress, keysAtAddresses } from "@dustinedwards/site-runtime/image";
 import { logEvent } from "@dustinedwards/site-runtime/log";
