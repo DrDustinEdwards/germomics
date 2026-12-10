@@ -1,6 +1,12 @@
 import { env } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { postBodyFields, RENDER_VERSION, rerenderStale, storedBody } from "~/lib/render.server";
+import {
+  postBodyFields,
+  RENDER_VERSION,
+  renderMarkdown,
+  rerenderStale,
+  storedBody,
+} from "~/lib/render.server";
 import { demoteHeadings } from "~/components/content/BodyRenderer";
 import { applyMigrations } from "./helpers/d1";
 
@@ -48,6 +54,10 @@ beforeEach(async () => {
 });
 
 describe("a save", () => {
+  it("compares against the version Prelum's render stamps, whatever release is pinned", async () => {
+    expect((await renderMarkdown("Words", async () => [])).renderVersion).toBe(RENDER_VERSION);
+  });
+
   it("stores the render: figures sized from the media library, the lead at 520px, an unknown image as written", async () => {
     const fields = await postBodyFields(e, BODY, false);
     expect(fields).toMatchObject({
