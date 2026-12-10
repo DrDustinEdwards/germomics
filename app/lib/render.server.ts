@@ -9,7 +9,7 @@ import { keyOfAddress, keysAtAddresses } from "@dustinedwards/site-runtime/image
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { and, eq, gt, isNotNull, ne, sql } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
-import { rerenderEach, storedRender } from "@drdustinedwards/site-helpers/stored-render";
+import { rerenderEach, storedRender, wrapRendered } from "@drdustinedwards/site-helpers/stored-render";
 import { getDb } from "~/db/index.server";
 import { contentBlocks, media, posts, type Post } from "~/db/schema";
 import {
@@ -23,10 +23,17 @@ import { images, mediaPath, type ImageUseName } from "~/lib/images";
 import { MEDIA_ADDRESS } from "~/lib/site";
 import type { BodyMeta } from "~/lib/types";
 
-/** Prelum's RENDER_VERSION, kept here so a read can compare without loading the pipeline. */
-export const RENDER_VERSION = "27";
-// A Prelum upgrade that moves its version fails the typecheck until this constant moves with it.
-RENDER_VERSION satisfies typeof Prelum.RENDER_VERSION;
+/**
+ * Prelum's RENDER_VERSION, read from Prelum rather than copied: wrapRendered stamps its default (this release's
+ * RENDER_VERSION) into `data-render-version`, and stored-render is the light module this file already loads, so a read
+ * compares without loading the pipeline. A literal here went stale on every Prelum bump that moved the version.
+ * test/post-render.test.ts checks it equals the version render() stamps.
+ */
+export const RENDER_VERSION: string = (() => {
+  const version = /data-render-version="([^"]+)"/.exec(wrapRendered("x"))?.[1];
+  if (!version) throw new Error("Prelum's wrapRendered no longer stamps data-render-version");
+  return version;
+})();
 
 const EMPTY_META: BodyMeta = { toc: [] };
 
