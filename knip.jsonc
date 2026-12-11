@@ -17,6 +17,10 @@
     "app/site.ts",
     // Its islands, each bundled by path into /islands/<name>.js and loaded by an element that names it.
     "app/islands/*.ts",
+    // The Worker's entrypoint and its config, which the cf CLI and Vite plugin 2 read (cloudflare.config.ts names
+    // workers/app.ts); no Knip plugin knows either, now that wrangler.jsonc is gone.
+    "workers/app.ts",
+    "cloudflare.config.ts",
     // The test Worker's main module (vitest.config.ts), for the RATE_LIMITER Durable Object.
     "test/helpers/entry.ts",
   ],
