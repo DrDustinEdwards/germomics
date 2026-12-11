@@ -1,4 +1,4 @@
-// The suite runs in the Workers runtime (miniflare), with the compatibility date and flags wrangler.jsonc names.
+// The suite runs in the Workers runtime (miniflare), with the compatibility date and flags cloudflare.config.ts names.
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import path from "node:path";
 import { defineConfig } from "vitest/config";
@@ -14,12 +14,12 @@ export default defineConfig({
           "enable_request_signal",
           "global_fetch_strictly_public",
         ],
-        // Bindings are declared HERE rather than read from wrangler.jsonc, deliberately: the
+        // Bindings are declared HERE rather than read from cloudflare.config.ts, deliberately: the
         // real config names the production D1 database and R2 buckets, and a test run must
         // never be one typo away from touching them. These are empty local equivalents.
         d1Databases: ["DB"],
         kvNamespaces: ["APP_KV"],
-        // SQLite-backed, as wrangler.jsonc's migration declares it.
+        // SQLite-backed, as cloudflare.config.ts's exports declare it.
         durableObjects: { RATE_LIMITER: { className: "RateLimiter", useSQLite: true } },
         r2Buckets: ["MEDIA", "BLOG_IMAGES", "GAME_ASSETS", "BACKUPS"],
         bindings: {

@@ -2,6 +2,7 @@
 import { standardSiteApi } from "@dustinedwards/site-api";
 import { INDEXNOW_KEY, SITE_ORIGIN } from "~/lib/site";
 import { createCarrelAdapter, type RenderDocument } from "./adapter.server";
+import { rateLimiterOf } from "~/lib/bindings.server";
 
 /** `renderDocument`: the site's own render of a route, for a preview drawn as the site draws a post (workers/app.ts). */
 export function carrelApi(env: Env, renderDocument?: RenderDocument) {
@@ -9,7 +10,7 @@ export function carrelApi(env: Env, renderDocument?: RenderDocument) {
   return standardSiteApi({
     adapter: createCarrelAdapter(env, undefined, { renderDocument }),
     key: env.CARREL_SITE_KEY,
-    limiter: env.RATE_LIMITER,
+    limiter: rateLimiterOf(env),
     db: env.DB,
     indexNow: { origin: SITE_ORIGIN, key: INDEXNOW_KEY },
   });

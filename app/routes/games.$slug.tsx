@@ -10,6 +10,7 @@ import { refuseCrossSite } from "@dustinedwards/site-runtime/origin";
 import { clientIp } from "@dustinedwards/site-runtime/http";
 import { gameCacheTag, getGame } from "~/lib/games.server";
 import { getLeaderboard, submitScore } from "~/lib/scores.server";
+import { rendererOf } from "~/lib/bindings.server";
 import { ClientOnly } from "capsomer/react/hooks";
 import { Leaderboard } from "capsomer/react/leaderboard";
 import "capsomer/leaderboard.css";
@@ -59,7 +60,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   if (result.ok) {
     const { ctx } = context.get(cloudflareContext);
     ctx.waitUntil(
-      ctx.exports.Renderer.purgePages(`score /games/${params.slug}`, [gameCacheTag(params.slug)]),
+      rendererOf(ctx).purgePages(`score /games/${params.slug}`, [gameCacheTag(params.slug)]),
     );
   }
   return result;
