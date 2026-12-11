@@ -41,7 +41,7 @@ jobs:
         run: npm run typecheck
 
       # Oxlint with devkit's shared config (oxlint.config.ts), type-aware, so after the typecheck that writes the
-      # wrangler and React Router types it reads.
+      # cf and React Router types it reads.
       - name: Lint
         run: npm run lint
 
@@ -86,36 +86,35 @@ jobs:
   # setting CF_DEPLOY, or both deploy each merge.
   # devkit's shared deploy (worker-deploy.yml): it reads the D1 Time Travel bookmark (`d1-database`), so a bad
   # migration is one restore to undo, applies the pending migrations that only add (devkit-migrations --apply; a
-  # drop, rename or row delete is refused with the command to run it by hand) and builds, deploys with
-  # DEPLOY_SHA set to this commit, waits for /health to report it, checks the home page answers, and rolls the deploy
-  # back if it does not. A rollback never undoes a migration, so migrations stay additive.
+  # drop, rename or row delete is refused with the command to run it by hand) and builds (cloudflare.config.ts reads
+  # this commit for DEPLOY_SHA), deploys with cf, waits for /health to report it, checks the home page answers, and
+  # rolls the deploy back if it does not. A rollback never undoes a migration, so migrations stay additive.
   deploy:
     needs: [verify]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CF_DEPLOY == 'true'
     concurrency:
       group: deploy
       cancel-in-progress: false
-    uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@ac182e1fa43fc7ef0ac4b91e500639bfd516df23 # v0.75.1
+    uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@c235a1a4c48d7eaca00e1638ad7b27a502e534c5 # v0.76.0
     with:
+      cf: true
       worker-name: germomics
       # site-runtime withAdminIdle's key, minted once by the deploy and never shown (devkit "generated-secrets").
       generated-secrets: ADMIN_IDLE_SECRET
       d1-database: germomics
       health-url: https://germomics.com/health
-      keep-assets: build/client
+      keep-assets: .cloudflare/output/v1/workers/default/assets
       verify-command: >-
         code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://germomics.com/ || true);
         echo "home page answered $code";
         if [ "$code" = 200 ]; then exit 0; elif [ "$code" = 000 ]; then exit 3; else exit 1; fi
       pre-deploy: >-
-        npx devkit-migrations drizzle --apply germomics &&
+        npx devkit-migrations drizzle --apply germomics --cf &&
         npm run build
-      sha-var: DEPLOY_SHA
-      # Gradual rollout (D4): the new version takes 10% of traffic for 10 minutes before the live gate judges it and it
-      # takes all traffic; a refused one is rolled back to the version it shared traffic with. A deploy that adds a
-      # Durable Object migration (wrangler.jsonc) sets gradual-percent to 0 for that deploy.
-      gradual-percent: 10
-      gradual-minutes: 10
+      # No gradual rollout (D4): Cloudflare does not offer it for a Worker that declares Durable Objects in `exports`
+      # (cloudflare.config.ts), so the new version takes all traffic at once, the live gate judges it, and a refused one
+      # is rolled back to the version it replaced.
+      gradual-percent: 0
       # No preview per pull request (D6): Cloudflare makes no preview URL for a Worker that has a Durable Object, and
       # germomics has one (RateLimiter). Stated, so it is not mistaken for forgotten.
       preview: false
