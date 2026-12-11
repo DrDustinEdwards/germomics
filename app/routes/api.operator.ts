@@ -10,15 +10,16 @@ import type { Route } from "./+types/api.operator";
 import { operatorJobTools } from "@dustinedwards/site-runtime/cron";
 import { backupStatus } from "~/lib/backup.server";
 import { allCronJobs } from "~/lib/cron.server";
+import { cronLockOf, rateLimiterOf } from "~/lib/bindings.server";
 import { getEnv } from "@dustinedwards/site-runtime/context";
 
 function operator(request: Request, env: Env) {
   return operatorResponse(request, {
     token: env.OPERATOR_TOKEN,
-    limiter: env.RATE_LIMITER,
+    limiter: rateLimiterOf(env),
     tools: operatorJobTools({
       db: env.DB,
-      lock: env.CRON_LOCK,
+      lock: cronLockOf(env),
       jobs: () => allCronJobs(env),
       backupStatus: () => backupStatus(env),
       files: ["audio", "images", "game assets"],

@@ -1,4 +1,4 @@
-// The scheduled jobs, keyed by the cron that fires them (wrangler.jsonc triggers.crons). /health's cronCheck reads
+// The scheduled jobs, keyed by the cron that fires them (cloudflare.config.ts triggers). /health's cronCheck reads
 // every list, so a job whose trigger never fires warns as "never ran".
 // Every minute: failed hooks rerun, the trash is emptied, the media backfill runs until done,
 // stale renders are re-rendered. Each has 50 seconds so a hung one never runs into the next minute. Nightly jobs'

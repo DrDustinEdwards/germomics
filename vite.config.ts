@@ -9,12 +9,7 @@ export default defineConfig({
   plugins: [
     // First: Prelum's render imports @ungap/structured-clone, and Workers have structuredClone.
     nativeBuiltins(),
-    cloudflare({
-      viteEnvironment: { name: "ssr" },
-      // The deployed commit for /health's `sha`: CI's deploy passes `--var DEPLOY_SHA:<commit>`. Always written, empty
-      // for a local build, so keep_vars never carries an older commit's value into a manual deploy.
-      config: { vars: { DEPLOY_SHA: "" } },
-    }),
+    cloudflare({ viteEnvironment: { name: "ssr" } }),
     tailwindcss(),
     reactRouter(),
     // /site.js (app/site.ts): the theme button, the header menus, the share buttons and the player's hydrate-on-intent,
@@ -25,7 +20,7 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   // The Worker is minified; its source maps still go up with
-  // each deploy (upload_source_maps in wrangler.jsonc), so stack traces in Workers Logs stay readable. Nothing in
+  // each deploy (sourcemap: true above), so stack traces in Workers Logs stay readable. Nothing in
   // the app depends on a function or class name at runtime.
   environments: { ssr: { build: { minify: true, sourcemap: true } } },
 });

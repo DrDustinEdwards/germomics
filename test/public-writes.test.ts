@@ -134,7 +134,8 @@ describe("newsletter signup", () => {
   });
 
   it("says signup is unavailable, and stores nothing, while the site cannot send mail", async () => {
-    const offline = { ...e, SEND_EMAIL: undefined };
+    // The binding is declared in cloudflare.config.ts, so its type is not optional; a site that cannot send has none.
+    const offline = { ...e, SEND_EMAIL: undefined } as unknown as Env;
     const res = await subscribe.action(
       args({
         request: post("/subscribe", { email: "ada@example.com", consent: "on" }),

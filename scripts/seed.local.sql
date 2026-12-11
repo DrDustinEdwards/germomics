@@ -1,5 +1,5 @@
 -- Local-only seed for dev/verification (NOT a migration). Apply with:
---   npx wrangler d1 execute germomics --local --file scripts/seed.local.sql
+--   npx cf d1 raw fbdeae30-5986-4816-9b7c-21136d8e372c --local --sql "$(cat scripts/seed.local.sql)"
 DELETE FROM posts;
 DELETE FROM show_config;
 

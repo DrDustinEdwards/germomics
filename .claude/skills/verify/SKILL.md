@@ -17,16 +17,16 @@ later; in a cloud session put the Node 26 the SessionStart hook installs on PATH
 npm ci
 [ -f .dev.vars ] || cp .dev.vars.example .dev.vars
 npm run db:migrate
-npx wrangler d1 execute germomics --local --file scripts/seed.local.sql
+npx cf d1 raw fbdeae30-5986-4816-9b7c-21136d8e372c --local --sql "$(cat scripts/seed.local.sql)"
 ```
 
 `ACCESS_DEV_BYPASS=1` in the example `.dev.vars` lets localhost past the Access check.
-`db:migrate` applies `drizzle/` to the local D1 under `.wrangler/state`. The seed
+`db:migrate` applies `drizzle/` to the local D1 under `.cloudflare/state`. The seed
 (local only) replaces `posts` and `show_config` with one show and a few posts, among
 them the episode "The Purple Stain" (`/the-purple-stain`).
 
 Check the port is free, then start Vite (workerd, local D1, bindings from
-`wrangler.jsonc`) in the background:
+`cloudflare.config.ts`) in the background:
 
 ```sh
 curl -s -o /dev/null -m 2 http://localhost:5173/ && echo "5173 is busy: pick another port below" || echo "5173 free"

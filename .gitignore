@@ -10,8 +10,8 @@
 # Cloudflare
 .mf
 .wrangler
+.cloudflare/
 .dev.vars*
-worker-configuration.d.ts
 
 !.dev.vars.example
 scripts/_generated/

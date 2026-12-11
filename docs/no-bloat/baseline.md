@@ -17,7 +17,7 @@ phases, in Capsomer's order.
 npm ci
 npm run nobloat           # react-router typegen, then devkit-no-bloat (Knip, jscpd with .jscpd.json, shared copies)
 npm run build
-npm run nobloat:weight    # devkit-route-weight: build/client's manifest against .route-weight.json
+npm run nobloat:weight    # devkit-route-weight: the client build's manifest (.cloudflare/output/v1/workers/default/assets) against .route-weight.json
 npm run nobloat:baseline  # rewrites .no-bloat.json's baseline and .route-weight.json
 ```
 
@@ -28,7 +28,7 @@ update this file's numbers and commit both in the same PR.
 
 Entry points come from Knip's own plugins, which enable themselves from package.json:
 react-router (app/routes.ts and every route file it names, app/root.tsx, app/entry.server.tsx),
-wrangler (wrangler.jsonc `main`, workers/app.ts), vite and vitest (test/**/*.test.ts). The plugin
+vite and vitest (test/**/*.test.ts). The plugin
 sources were read in node_modules/knip/dist/plugins to confirm this. `knip.jsonc` adds only what no
 plugin can know: the hand-run scripts in `scripts/` as entries, and `cloudflare` ignored as a
 dependency, because `cloudflare:test` is the workers pool's virtual module. Route files import
@@ -134,7 +134,7 @@ Lazy chunks (no page loads them on first view): PhaserGame.client 347.1 KB, TipT
 DataChart.client (Recharts) 96.1 KB, DataMap.client 2.0 KB, EpisodeWaveform 1.0 KB, all gzip.
 Phaser, Recharts and the map loader are all outside the shared chunk.
 
-Worker bundle (build/server JS and CSS): 2,292.2 KB raw, 514.8 KB gzip. The largest pieces are
+Worker bundle (.cloudflare/output/v1/workers/default/bundle JS and CSS): 2,292.2 KB raw, 514.8 KB gzip. The largest pieces are
 server-build (1,043.6 KB raw), TipTapBody (682.8 KB raw) and backup.server (394.5 KB raw, the
 d1-dump library).
 

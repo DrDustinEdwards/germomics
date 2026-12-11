@@ -10,6 +10,7 @@ import {
 import { OWASP_EVENTS, logEvent, requestFields } from "@dustinedwards/site-runtime/log";
 import { kvCounter } from "@dustinedwards/site-runtime/ai-caps";
 import { loadSettings, settingNum } from "~/lib/content.server";
+import { rateLimiterOf } from "~/lib/bindings.server";
 
 // Per-IP 60-second windows counted by the RATE_LIMITER Durable Object; tunable via settings (ratelimit.*). A counter
 // that is down lets the request through (logged): /admin sits behind Access, AI has its own cap, a signup is one row.
@@ -38,7 +39,7 @@ export async function enforceRateLimit(env: Env, request: Request): Promise<Resp
   if (!match) return null;
   const max = settingNum(await loadSettings(env), match.settingKey, match.def);
   const verdict = await limit(
-    env.RATE_LIMITER,
+    rateLimiterOf(env),
     ipKey(match.bucket, request).key,
     [{ limit: max, windowSeconds: 60 }],
     { onUnavailable: "allow" },

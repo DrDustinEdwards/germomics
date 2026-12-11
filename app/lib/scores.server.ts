@@ -6,6 +6,7 @@ import { desc, eq } from "drizzle-orm";
 import { getDb } from "~/db/index.server";
 import { scores, type Score } from "~/db/schema";
 import { getGame } from "~/lib/games.server";
+import { rateLimiterOf } from "~/lib/bindings.server";
 
 const MAX_SCORE = 1_000_000;
 const NAME_MAX = 20;
@@ -45,9 +46,14 @@ export async function submitScore(
 
   // Rate-limit by IP (fixed window). A counter that is down refuses the score: without it the insert is unbounded.
   const rule = { limit: RL_MAX_PER_WINDOW, windowSeconds: RL_WINDOW_SECONDS };
-  const verdict = await rateLimit(env.RATE_LIMITER, `score:${input.gameSlug}:${input.ip}`, [rule], {
-    onUnavailable: "refuse",
-  });
+  const verdict = await rateLimit(
+    rateLimiterOf(env),
+    `score:${input.gameSlug}:${input.ip}`,
+    [rule],
+    {
+      onUnavailable: "refuse",
+    },
+  );
   if (mustStop(verdict, "refuse"))
     return { ok: false, error: "Too many submissions, try again in a minute." };
 
