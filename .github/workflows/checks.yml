@@ -39,7 +39,7 @@ jobs:
       pull-requests: write
       id-token: write
       checks: write
-    uses: DrDustinEdwards/devkit/.github/workflows/pr.yml@ac182e1fa43fc7ef0ac4b91e500639bfd516df23 # v0.75.1
+    uses: DrDustinEdwards/devkit/.github/workflows/pr.yml@c235a1a4c48d7eaca00e1638ad7b27a502e534c5 # v0.76.0
     with:
       review: true
       # ci.yml's verify job runs the no-bloat ratchet (npm run nobloat), beside the page weight gate.
