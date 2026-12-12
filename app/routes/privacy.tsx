@@ -47,7 +47,7 @@ export async function loader({ context }: Route.LoaderArgs) {
           id: "game-scores",
           title: "Game scores",
           blocks: [
-            "When you submit a score, the site stores the game, the score, the time, and the name you typed, cut to letters, numbers, spaces, hyphens and underscores and 20 characters (\"anon\" if it is empty). A game's top ten are shown to everyone on its page, with the names.",
+            'When you submit a score, the site stores the game, the score, the time, and the name you typed, cut to letters, numbers, spaces, hyphens and underscores and 20 characters ("anon" if it is empty). A game\'s top ten are shown to everyone on its page, with the names.',
             "The site counts submissions from each network address for one minute, five at most, to stop abuse. That count is not stored with the score.",
           ],
         },
@@ -66,7 +66,12 @@ export async function loader({ context }: Route.LoaderArgs) {
           lasts: "until you clear your browser's data",
         },
         {
-          name: ["germomics-rate", "germomics-volume", "germomics-muted", "germomics-resume-<episode>"],
+          name: [
+            "germomics-rate",
+            "germomics-volume",
+            "germomics-muted",
+            "germomics-resume-<episode>",
+          ],
           kind: "local storage",
           does: "the player's speed, volume, mute choice and where you stopped in each episode",
           lasts: "until you clear your browser's data",
