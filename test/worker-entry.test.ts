@@ -150,6 +150,8 @@ describe("the nightly jobs", () => {
     await worker.scheduled!(nightly, e, ctx());
     expect(h.backup).toHaveBeenCalledWith(jobEnv);
     expect(h.audio).toHaveBeenCalledWith(jobEnv);
+    // Not the raw binding: site-runtime's session wrapper (its own tests cover withSession("first-primary")).
+    expect((h.backup.mock.calls[0]![0] as { DB: unknown }).DB).not.toBe(e.DB);
     const ok = await e.DB.prepare(
       "SELECT name FROM cron_runs WHERE last_ok_at IS NOT NULL ORDER BY name",
     ).all<{ name: string }>();
