@@ -1,5 +1,9 @@
 // Double opt-in over `subscribers` (site-runtime's ./newsletter): an address stays pending until its owner opens the mailed signed link, and an unsubscribed one needs that confirmation too.
-import { newsletter, type Confirmation } from "@dustinedwards/site-runtime/newsletter";
+import {
+  newsletter,
+  newsletterPages,
+  type Confirmation,
+} from "@dustinedwards/site-runtime/newsletter";
 import {
   drizzleSubscriberStore,
   unsubscribeFlow,
@@ -8,6 +12,7 @@ import { sendEmail } from "@dustinedwards/site-runtime/email";
 import { renderEmail, verification } from "capsomer/email";
 import { getDb } from "~/db/index.server";
 import { subscribers } from "~/db/schema";
+import { PUBLIC_FORM } from "~/lib/body.server";
 import { SITE_ORIGIN } from "~/lib/site";
 
 export type { Confirmation };
@@ -55,19 +60,9 @@ export async function requestSubscription(
   return list(env).request(email, now);
 }
 
-/** Read only: the page's GET, since mail scanners open every link. */
-export function checkConfirmation(env: Env, token: string | null, now = new Date()) {
-  return list(env).check(token, now);
-}
-
-export function confirmSubscription(env: Env, token: string | null, now = new Date()) {
-  return list(env).confirm(token, now);
-}
-
-const unsubscribing = (env: Env) => unsubscribeFlow(getDb(env), subscribers, store(env));
-
-/** Read only, like checkConfirmation: the page's GET. */
-export const checkUnsubscribe = (env: Env, token: string | null) => unsubscribing(env).check(token);
-
-export const unsubscribe = (env: Env, token: string | null, now = new Date()) =>
-  unsubscribing(env).unsubscribe(token, now);
+/** The two link pages' loaders and actions (site-runtime's ./newsletter). */
+export const listPages = newsletterPages({
+  list,
+  unsubscribing: (env: Env) => unsubscribeFlow(getDb(env), subscribers, store(env)),
+  formBytes: PUBLIC_FORM,
+});
