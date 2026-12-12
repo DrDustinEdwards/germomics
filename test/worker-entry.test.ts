@@ -136,12 +136,22 @@ describe("the Worker entry", () => {
 });
 
 const nightly = { cron: "17 3 * * *", scheduledTime: Date.now() } as ScheduledController;
+// The cron hands its jobs the env with DB opened as a D1 session (site-runtime
+// ./d1-session), so the jobs get a copy of e, not e itself.
+const jobEnv = expect.objectContaining({
+  ADMIN_EMAIL: e.ADMIN_EMAIL,
+  BACKUPS: e.BACKUPS,
+  MEDIA: e.MEDIA,
+  DB: expect.objectContaining({ prepare: expect.any(Function) }),
+});
 
 describe("the nightly jobs", () => {
   it("runs each before the invocation returns and records it for /health", async () => {
     await worker.scheduled!(nightly, e, ctx());
-    expect(h.backup).toHaveBeenCalledWith(e);
-    expect(h.audio).toHaveBeenCalledWith(e);
+    expect(h.backup).toHaveBeenCalledWith(jobEnv);
+    expect(h.audio).toHaveBeenCalledWith(jobEnv);
+    // Not the raw binding: site-runtime's session wrapper (its own tests cover withSession("first-primary")).
+    expect((h.backup.mock.calls[0]![0] as { DB: unknown }).DB).not.toBe(e.DB);
     const ok = await e.DB.prepare(
       "SELECT name FROM cron_runs WHERE last_ok_at IS NOT NULL ORDER BY name",
     ).all<{ name: string }>();
@@ -161,7 +171,7 @@ describe("the nightly jobs", () => {
     });
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(worker.scheduled!(nightly, e, ctx())).rejects.toThrow("cron jobs failed: backup");
-    expect(h.audio).toHaveBeenCalledWith(e);
+    expect(h.audio).toHaveBeenCalledWith(jobEnv);
     spy.mockRestore();
   });
 });
