@@ -3,8 +3,7 @@
 // POST, from that button. noindex, rendered live (workers/app.ts) and never prefetched.
 import type { Route } from "./+types/subscribe.confirm";
 import { getEnv } from "@dustinedwards/site-runtime/context";
-import { checkConfirmation, confirmSubscription, type Confirmation } from "~/lib/newsletter.server";
-import { formToken } from "~/lib/body.server";
+import { listPages, type Confirmation } from "~/lib/newsletter.server";
 import { LinkNotice } from "~/components/content/LinkNotice";
 
 type Result = Confirmation & { token?: string };
@@ -14,13 +13,11 @@ export function meta() {
 }
 
 export async function loader({ request, context }: Route.LoaderArgs): Promise<Result> {
-  const token = new URL(request.url).searchParams.get("token");
-  const result = await checkConfirmation(getEnv(context), token);
-  return result.status === "confirm" && token ? { ...result, token } : result;
+  return listPages.confirmLoader(getEnv(context), request);
 }
 
 export async function action({ request, context }: Route.ActionArgs): Promise<Result> {
-  return confirmSubscription(getEnv(context), await formToken(request));
+  return listPages.confirmAction(getEnv(context), request);
 }
 
 const TITLES: Record<Result["status"], string> = {
