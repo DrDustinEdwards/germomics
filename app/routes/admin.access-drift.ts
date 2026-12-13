@@ -1,5 +1,5 @@
 // The admin list, hashed with a fresh salt, for the daily Access drift check (.github/workflows/access-drift.yml).
-// Under /admin so the germomics-login Access application covers it, but outside the admin layout, because the caller
+// Under /admin so the Germomics admin Access application covers it, but outside the admin layout, because the caller
 // is that application's service token and not a person. site-runtime's adminListResponse answers only a GET carrying
 // a verified Access token of a service token, and 404 to everything else. The list is ADMIN_EMAIL and CO_OWNER_EMAILS, the ones the admin
 // layout checks (adminEmails reads them), so GitHub holds no copy of it.
