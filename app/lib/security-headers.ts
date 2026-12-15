@@ -2,6 +2,7 @@
 
 import { pageSecurity } from "@dustinedwards/site-runtime/page-headers";
 import { TRUSTED_TYPES_NAMES } from "@dustinedwards/site-runtime/trusted-types";
+import { TURNSTILE_ORIGIN } from "@dustinedwards/site-runtime/turnstile";
 
 import { SECURITY_HEADERS } from "~/lib/header-set";
 import { MEDIA_ORIGIN, OP3_ORIGIN } from "~/lib/site";
@@ -21,6 +22,9 @@ const sitePolicy = (nonce: string | undefined) =>
     // Post players, loaded only on the reader's click; `embeds` delegates their features in the Permissions-Policy.
     embeds: true,
     sources: {
+      // Cloudflare Turnstile on the newsletter signup (app/routes/subscribe.tsx).
+      script: [TURNSTILE_ORIGIN],
+      frame: [TURNSTILE_ORIGIN],
       style: ["'unsafe-inline'"],
       img: ["data:", "blob:", MEDIA_ORIGIN],
       media: ["blob:", MEDIA_ORIGIN, OP3_ORIGIN],
