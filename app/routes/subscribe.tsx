@@ -1,4 +1,5 @@
 import { isEmail } from "@dustinedwards/site-runtime/email";
+import { useEffect, useRef } from "react";
 import { Form } from "react-router";
 import { Link } from "capsomer/react/link";
 import { NewsletterSignup } from "capsomer/react/newsletter-signup";
@@ -16,6 +17,11 @@ import { SITE_HOST } from "~/lib/site";
 import { Icon, iconCopy, iconMail, iconPhone, iconRss } from "capsomer/react/icons";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { PUBLIC_FORM } from "~/lib/body.server";
+import {
+  mountTurnstile,
+  turnstileSiteKey,
+  verifyTurnstile,
+} from "@dustinedwards/site-runtime/turnstile";
 
 export function meta() {
   return pageHead({
@@ -26,9 +32,16 @@ export function meta() {
   });
 }
 
+// The bot check is on once both Turnstile keys are set. Its widget is drawn by an effect, so the page hydrates (and
+// sends React) only then; otherwise the form is plain HTML.
+export const handle = {
+  hydrate: (data: { turnstileSiteKey?: string | null } | undefined) => !!data?.turnstileSiteKey,
+};
+
 export async function loader({ context }: Route.LoaderArgs) {
-  const show = await getShowConfig(getEnv(context));
-  return { subscribeLinks: show.subscribeLinks ?? {} };
+  const env = getEnv(context);
+  const show = await getShowConfig(env);
+  return { subscribeLinks: show.subscribeLinks ?? {}, turnstileSiteKey: turnstileSiteKey(env) };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -46,9 +59,22 @@ export async function action({ request, context }: Route.ActionArgs) {
     return { ok: false as const, error: "Please tick the consent box so we can email you." };
   }
 
+  // Strangers sign other people's addresses up, and those confirmation mails bounce or are reported as spam, which
+  // costs the domain its sending reputation. The check runs before any mail goes.
+  const env = getEnv(context);
+  if (turnstileSiteKey(env)) {
+    const check = await verifyTurnstile(
+      String(form.get("cf-turnstile-response") ?? ""),
+      env.TURNSTILE_SECRET_KEY,
+      { remoteIp: request.headers.get("CF-Connecting-IP"), hostname: SITE_HOST },
+    );
+    if (!check.ok)
+      return { ok: false as const, error: "The check did not pass. Please try again." };
+  }
+
   // Double opt-in: this only mails the address a confirmation link. Nothing is subscribed, and no earlier unsubscribe
   // is undone, until the address's owner opens it (app/lib/newsletter.server.ts).
-  if ((await requestSubscription(getEnv(context), email)) === "unavailable") {
+  if ((await requestSubscription(env, email)) === "unavailable") {
     return {
       ok: false as const,
       error:
@@ -56,6 +82,16 @@ export async function action({ request, context }: Route.ActionArgs) {
     };
   }
   return { ok: true as const };
+}
+
+/** The widget's box. A token is good for one check, so it is drawn again after a refused send. */
+function TurnstileBox({ siteKey, refresh }: { siteKey: string; refresh: unknown }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(
+    () => (ref.current ? mountTurnstile(ref.current, siteKey) : undefined),
+    [siteKey, refresh],
+  );
+  return <div ref={ref} />;
 }
 
 export default function Subscribe({ loaderData, actionData }: Route.ComponentProps) {
@@ -140,7 +176,14 @@ export default function Subscribe({ loaderData, actionData }: Route.ComponentPro
             every email.
           </>
         }
-        renderForm={({ children, ...props }) => <Form {...props}>{children}</Form>}
+        renderForm={({ children, ...props }) => (
+          <Form {...props}>
+            {children}
+            {loaderData.turnstileSiteKey ? (
+              <TurnstileBox siteKey={loaderData.turnstileSiteKey} refresh={actionData} />
+            ) : null}
+          </Form>
+        )}
       />
     </div>
   );

@@ -89,6 +89,19 @@ describe("newsletter signup", () => {
   const confirmLink = (token: string) =>
     confirm.action(args({ request: post("/subscribe/confirm", { token }) }));
 
+  it("refuses a signup whose bot check fails, and mails no one", async () => {
+    const keyed = { ...e, TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret" };
+    const result = await subscribe.action(
+      args({
+        request: post("/subscribe", { email: "ada@example.com", consent: "on" }),
+        env: keyed,
+      }),
+    );
+    expect(result).toMatchObject({ ok: false });
+    expect(sent).toEqual([]);
+    expect(await subscribers()).toEqual([]);
+  });
+
   it("subscribes no one until the address confirms from the mailed link, which works once", async () => {
     expect(await signup({ email: "  Ada@Example.COM ", consent: "on" })).toEqual({ ok: true });
     expect(sent.map((m) => m.to)).toEqual(["ada@example.com"]);
