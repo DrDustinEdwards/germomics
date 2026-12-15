@@ -17,7 +17,11 @@ import { SITE_HOST } from "~/lib/site";
 import { Icon, iconCopy, iconMail, iconPhone, iconRss } from "capsomer/react/icons";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { PUBLIC_FORM } from "~/lib/body.server";
-import { mountTurnstile, verifyTurnstile } from "@dustinedwards/site-runtime/turnstile";
+import {
+  mountTurnstile,
+  turnstileSiteKey,
+  verifyTurnstile,
+} from "@dustinedwards/site-runtime/turnstile";
 
 export function meta() {
   return pageHead({
@@ -30,9 +34,6 @@ export function meta() {
 
 // The bot check is on once both Turnstile keys are set. Its widget is drawn by an effect, so the page hydrates (and
 // sends React) only then; otherwise the form is plain HTML.
-const turnstileKey = (env: Env) =>
-  env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY : null;
-
 export const handle = {
   hydrate: (data: { turnstileSiteKey?: string | null } | undefined) => !!data?.turnstileSiteKey,
 };
@@ -40,7 +41,7 @@ export const handle = {
 export async function loader({ context }: Route.LoaderArgs) {
   const env = getEnv(context);
   const show = await getShowConfig(env);
-  return { subscribeLinks: show.subscribeLinks ?? {}, turnstileSiteKey: turnstileKey(env) };
+  return { subscribeLinks: show.subscribeLinks ?? {}, turnstileSiteKey: turnstileSiteKey(env) };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -61,7 +62,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   // Strangers sign other people's addresses up, and those confirmation mails bounce or are reported as spam, which
   // costs the domain its sending reputation. The check runs before any mail goes.
   const env = getEnv(context);
-  if (turnstileKey(env)) {
+  if (turnstileSiteKey(env)) {
     const check = await verifyTurnstile(
       String(form.get("cf-turnstile-response") ?? ""),
       env.TURNSTILE_SECRET_KEY,
