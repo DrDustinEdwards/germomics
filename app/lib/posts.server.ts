@@ -2,6 +2,7 @@
 // filters parse the JSON columns in JS (the catalog is small).
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
+import { renameRedirect } from "@dustinedwards/site-runtime/url";
 import { toMatchExpression } from "@drdustinedwards/site-helpers/search";
 import { getDb } from "~/db/index.server";
 import { postRedirects, posts, type Post } from "~/db/schema";
@@ -162,26 +163,27 @@ export async function getPostBySlug(
   return post;
 }
 
-/** What a loader throws for a slug with no visible post: a 301 for a renamed slug (post_redirects), else a 404. A non-visible post gets the 404, so a redirect never names a draft. */
-export async function missingPost(env: Env, slug: string, suffix = ""): Promise<Response> {
-  const [row] = await getDb(env)
-    .select({ slug: posts.slug })
-    .from(postRedirects)
-    .innerJoin(posts, eq(posts.id, postRedirects.postId))
-    .where(and(eq(postRedirects.fromSlug, slug), publiclyVisible()))
-    .limit(1);
-  return row
-    ? new Response(null, {
-        status: 301,
-        headers: { Location: `/${row.slug}${suffix}` },
-      })
-    : new Response("Not found", { status: 404 });
+/** What a loader throws for a slug with no visible post: a permanent redirect for a renamed slug (post_redirects; site-runtime keeps the query and the rest of the path), else a 404. A non-visible post gets the 404, so a redirect never names a draft. */
+export async function missingPost(env: Env, request: Request): Promise<Response> {
+  const moved = await renameRedirect(request, {
+    prefix: "/",
+    renames: async (slug) => {
+      const [row] = await getDb(env)
+        .select({ slug: posts.slug })
+        .from(postRedirects)
+        .innerJoin(posts, eq(posts.id, postRedirects.postId))
+        .where(and(eq(postRedirects.fromSlug, slug), publiclyVisible()))
+        .limit(1);
+      return row?.slug;
+    },
+  });
+  return moved ?? new Response("Not found", { status: 404 });
 }
 
 /** The visible post at this slug, else what missingPost throws. For a post's files (chapters.json, transcript.vtt). */
-export async function requirePost(env: Env, slug: string, suffix: string): Promise<Post> {
+export async function requirePost(env: Env, request: Request, slug: string): Promise<Post> {
   const post = await getPostBySlug(env, slug);
-  if (!post) throw await missingPost(env, slug, suffix);
+  if (!post) throw await missingPost(env, request);
   return post;
 }
 

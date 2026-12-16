@@ -200,9 +200,15 @@ describe("content", () => {
       }>())!.guid,
     ).toBe(guid);
     const { missingPost } = await import("~/lib/posts.server");
-    expect((await missingPost(e, "old-name", "/transcript.vtt")).headers.get("Location")).toBe(
-      "/new-name/transcript.vtt",
-    );
+    // The rest of the path and the query (campaign tags) go with the redirect.
+    expect(
+      (
+        await missingPost(
+          e,
+          new Request("https://germomics.com/old-name/transcript.vtt?utm_source=feed"),
+        )
+      ).headers.get("Location"),
+    ).toBe("https://germomics.com/new-name/transcript.vtt?utm_source=feed");
     // A taken slug is refused; the history moved with the post.
     await put("other", "x", null);
     expect(
