@@ -5,8 +5,8 @@ import { getEnv } from "@dustinedwards/site-runtime/context";
 import { requirePost } from "~/lib/posts.server";
 import { buildChaptersJson } from "~/lib/rss.server";
 
-export async function loader({ params, context }: Route.LoaderArgs) {
-  const post = await requirePost(getEnv(context), params.slug, "/chapters.json");
+export async function loader({ params, context, request }: Route.LoaderArgs) {
+  const post = await requirePost(getEnv(context), request, params.slug);
   return new Response(buildChaptersJson(post), {
     headers: {
       "Content-Type": "application/json+chapters; charset=utf-8",

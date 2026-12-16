@@ -61,7 +61,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-export async function loader({ params, context }: Route.LoaderArgs) {
+export async function loader({ params, context, request }: Route.LoaderArgs) {
   // The catch-all (routes.ts): one segment is a slug, anything longer is no page.
   const slug = params["*"];
   if (!slug || slug.includes("/")) throw new Response("Not found", { status: 404 });
@@ -74,7 +74,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     getShowConfig(env),
   ]);
   // A slug Carrel renamed away from answers a permanent redirect to the post's address now.
-  if (!post) throw await missingPost(env, slug);
+  if (!post) throw await missingPost(env, request);
 
   const [guests, clips] = await Promise.all([
     getEpisodeGuests(env, post),
