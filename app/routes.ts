@@ -29,6 +29,7 @@ export default [
     // root's bare error page. Ranked below every static route.
     route("*", "routes/$slug.tsx"),
   ]),
+  route("txasm/*", "routes/txasm.$.ts"),
   route("games/assets/*", "routes/games.assets.$.ts"),
   route("media/*", "routes/media.$.ts"),
 
