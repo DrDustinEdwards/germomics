@@ -51,6 +51,10 @@ export default defineConfig({
     // rest) are secret_text bindings, which a deploy keeps.
     env: {
       EMAIL_FROM: bindings.text<string>("no-reply@germomics.com"),
+      // Turnstile site key (public, safe to commit) of the germomics.com widget. A plain-text var set in the dashboard is
+      // dropped from a deploy's config, and `cf deploy` stops on the difference, so it is declared here. The secret
+      // half, TURNSTILE_SECRET_KEY, is a dashboard secret, which a deploy keeps.
+      TURNSTILE_SITE_KEY: bindings.text("0x4AAAAAAGxS5X-D5t5x9XDN"),
       // The deployed commit for /health's `sha`: the deploy job's build reads GITHUB_SHA. Empty for a local build.
       DEPLOY_SHA: bindings.text(process.env.GITHUB_SHA ?? ""),
       // Native bindings, reached only via context.cloudflare.env in loaders/actions.
