@@ -4,6 +4,7 @@
 // SHA-256 of its bytes, and its width and height (from its metadata, else measured by the Images binding). It never
 // changes an object and never overwrites a row, so it is safe to run again: a second run adds only what is missing.
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
+import { mediaType } from "@dustinedwards/site-runtime/http";
 import { FOCUS_METADATA, focusOf } from "@dustinedwards/site-runtime/image";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { MediaId } from "@dustinedwards/site-api";
@@ -80,9 +81,7 @@ export async function backfillMedia(
         key: object.key,
         filename: meta.filename ?? object.key.split("/").pop() ?? null,
         contentType:
-          object.httpMetadata?.contentType?.split(";")[0]?.trim() ||
-          TYPES[ext] ||
-          "application/octet-stream",
+          mediaType(object.httpMetadata?.contentType) || TYPES[ext] || "application/octet-stream",
         bytes: object.size,
         width: size.width,
         height: size.height,
