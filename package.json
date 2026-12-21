@@ -57,7 +57,7 @@
     "unist-util-visit": "5.2.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.0.3",
+    "@cloudflare/vite-plugin": "2.2.0",
     "@cloudflare/vitest-plugin": "1.11.3",
     "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v1.0.4",
     "@react-router/dev": "8.5.5",
