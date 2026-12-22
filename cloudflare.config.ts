@@ -5,9 +5,9 @@ export default defineConfig({
   worker: {
     name: "germomics",
     // No newer than the workerd that @cloudflare/vite-plugin bundles supports, or `npm run dev` refuses to start.
-    compatibilityDate: "2026-10-19",
+    compatibilityDate: "2026-12-22",
     // global_fetch_strictly_public: a Worker on a Custom Domain that fetches its own hostname gets a 522 (Cloudflare error 522 docs); with it the site API webmention hook reads the live page through the public front door.
-    compatibilityFlags: ["nodejs_compat", "enable_request_signal", "global_fetch_strictly_public"],
+    compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
     entrypoint: "./workers/app.ts",
     // The Custom Domains the site is served on, as they are attached today.
     domains: ["germomics.com", "www.germomics.com"],
