@@ -61,6 +61,25 @@ describe("op3Enclosure", () => {
 });
 
 describe("buildPodcastFeed", () => {
+  it("carries each episode's music credits, with the license link, in the notes apps show", () => {
+    const sources = [
+      {
+        type: "music",
+        title: "Tune by A & B",
+        url: "https://m.example/?a=1&b=2",
+        license: "CC BY 4.0",
+      },
+      { type: "image", title: "A picture", license: "CC BY 4.0" },
+    ];
+    const [item] = items(buildPodcastFeed(show, [episode({ sources })], ORIGIN));
+    const credits =
+      '<p>Music:</p><ul><li><a href="https://m.example/?a=1&amp;b=2">Tune by A &amp; B</a> ' +
+      '(<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</li></ul>';
+    expect(item).toContain(`<description><![CDATA[Short notes${credits}]]></description>`);
+    expect(item).toContain(`<content:encoded><![CDATA[<p>Full</p>${credits}]]></content:encoded>`);
+    expect(item).not.toContain("A picture");
+  });
+
   it("writes the channel: feed link, escaped text, owner, locked, and nested categories", () => {
     const xml = buildPodcastFeed(show, [], ORIGIN);
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" ')).toBe(
