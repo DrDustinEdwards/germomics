@@ -25,3 +25,6 @@ scripts/_generated/
 # Stryker (job_f5acaeb4e003)
 /reports/
 .stryker-tmp/
+
+# Written by every build (site-runtime-headers) from the site registry, so never committed.
+public/_headers
