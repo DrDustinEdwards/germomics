@@ -147,6 +147,33 @@ describe("the nightly re-render", () => {
 });
 
 describe("the stale re-render batch", () => {
+  it("does not save over a post or page edited between its read and its save", async () => {
+    await e.DB.exec(`
+      INSERT INTO posts (kind, title, slug, body, body_html, render_version, status) VALUES ('article', 'R', 'raced', 'Read', '<p>old</p>', '0', 'published');
+      INSERT INTO content_blocks (key, kind, value, body_html, render_version) VALUES ('raced', 'page', 'Read', '<p>old</p>', '0');
+    `);
+    // A render reads the diagram files after its row was read and before it is saved.
+    const ASSETS = {
+      fetch: async () => {
+        await e.DB.exec(`
+          UPDATE posts SET body = 'Edited' WHERE slug = 'raced';
+          UPDATE content_blocks SET value = 'Edited' WHERE key = 'raced';
+        `);
+        return new Response(null, { status: 404 });
+      },
+    } as unknown as Env["ASSETS"];
+    expect(await rerenderStale({ ...e, ASSETS })).toMatchObject({ posts: 1, pages: 1, failed: 0 });
+    for (const sql of [
+      "SELECT body AS source, body_html, render_version FROM posts WHERE slug = 'raced'",
+      "SELECT value AS source, body_html, render_version FROM content_blocks WHERE key = 'raced'",
+    ])
+      expect(await e.DB.prepare(sql).first()).toEqual({
+        source: "Edited",
+        body_html: "<p>old</p>",
+        render_version: "0",
+      });
+  });
+
   it("renders one bounded batch per run and leaves the rest stale for the next", async () => {
     for (const n of [1, 2, 3])
       await e.DB.exec(
