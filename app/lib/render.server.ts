@@ -241,7 +241,10 @@ type PostRow = {
 };
 type PageRow = { key: string; value: string };
 
-/** Re-renders rows one at a time; one that no longer renders goes to `onError`, is left as it is and keeps its updated_at. */
+/**
+ * Re-renders rows one at a time; one that no longer renders goes to `onError`, is left as it is and keeps its updated_at.
+ * A save matches the Markdown it rendered, so a row edited since it was read is left alone.
+ */
 async function rerenderRows(
   env: Env,
   postRows: PostRow[],
@@ -261,7 +264,7 @@ async function rerenderRows(
           renderVersion: r.renderVersion,
           readingTime: r.readingMinutes,
         })
-        .where(eq(posts.id, row.id)),
+        .where(and(eq(posts.id, row.id), eq(posts.body, row.body))),
     onError: (row, err) => onError(`post ${row.id}`, err),
   });
   const b = await rerenderEach(pageRows, {
@@ -270,7 +273,7 @@ async function rerenderRows(
       db
         .update(contentBlocks)
         .set({ bodyHtml: r.html, renderVersion: r.renderVersion })
-        .where(eq(contentBlocks.key, row.key)),
+        .where(and(eq(contentBlocks.key, row.key), eq(contentBlocks.value, row.value))),
     onError: (row, err) => onError(row.key, err),
   });
   return { done: p.done + b.done, failed: p.failed + b.failed };
