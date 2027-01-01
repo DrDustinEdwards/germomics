@@ -55,6 +55,13 @@ async function seed(withCredentials = true) {
   ]);
 }
 
+/** One backup object as text: the table files are gzipped, the schema and markers are not. */
+async function backupText(key: string, body: { body: ReadableStream; text(): Promise<string> }) {
+  return key.endsWith(".gz")
+    ? new Response(body.body.pipeThrough(new DecompressionStream("gzip"))).text()
+    : body.text();
+}
+
 describe("nightly backup", () => {
   beforeEach(() => reset());
 
@@ -65,14 +72,14 @@ describe("nightly backup", () => {
     const keys = (await env.BACKUPS.list()).objects.map((o) => o.key);
     expect(keys.some((k) => k.endsWith("/_complete.json"))).toBe(true);
     for (const t of ["posts", "content_blocks", "settings", "show_config", "user"]) {
-      expect(keys.some((k) => k.endsWith(`/${t}.json`))).toBe(true);
+      expect(keys.some((k) => k.endsWith(`/${t}.json.gz`))).toBe(true);
     }
-    expect(keys.some((k) => k.endsWith("/session.json"))).toBe(false);
-    expect(keys.some((k) => k.endsWith("/verification.json"))).toBe(false);
-    expect(keys.some((k) => k.endsWith("/account.json"))).toBe(false);
+    expect(keys.some((k) => k.endsWith("/session.json.gz"))).toBe(false);
+    expect(keys.some((k) => k.endsWith("/verification.json.gz"))).toBe(false);
+    expect(keys.some((k) => k.endsWith("/account.json.gz"))).toBe(false);
 
     for (const k of keys) {
-      const text = await (await env.BACKUPS.get(k))!.text();
+      const text = await backupText(k, (await env.BACKUPS.get(k))!);
       expect(text).not.toContain("SECRET-SESSION-TOKEN");
       expect(text).not.toContain("SECRET-ONE-TIME-VALUE");
       expect(text).not.toContain("SECRET-OAUTH-REFRESH-TOKEN");
@@ -91,7 +98,7 @@ describe("nightly backup", () => {
     const keys = (await env.BACKUPS.list()).objects.map((o) => o.key);
     expect(keys.some((k) => k.endsWith("/_complete.json"))).toBe(true);
     for (const t of ["posts", "content_blocks", "settings", "show_config"]) {
-      expect(keys.some((k) => k.endsWith(`/${t}.json`))).toBe(true);
+      expect(keys.some((k) => k.endsWith(`/${t}.json.gz`))).toBe(true);
     }
     const health = await backupHealth(env.BACKUPS);
     expect(health.warning).toBeUndefined();
